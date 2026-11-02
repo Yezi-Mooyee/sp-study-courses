@@ -385,6 +385,11 @@ assignmentTask.notes = 'Changed by the user\n\nCourse: Paper\nCourse IDs: hw';
 await evaluate('syncAssignments()');
 assert.equal(evaluate(`state.assignments.find((entry) => entry.taskId === '${assignmentTask.id}')?.description`), 'Changed by the user', 'the plugin adopts the user description');
 assert.equal(assignmentTask.notes, 'Changed by the user\n\nCourse: Paper\nCourse IDs: hw', 'the sync does not overwrite the task notes');
+// A task whose plugin link was lost is recovered from its notes during sync.
+context.legacyTask = { id:'old-hw', title:'Old assignment', notes:'Course: Paper\nCourse IDs: hw', isDone:false };
+evaluate("state.assignments = []; spTasks = [legacyTask];");
+await evaluate('syncAssignments()');
+assert.ok(evaluate("state.assignments.some((link) => link.taskId === 'old-hw' && link.courseId === 'hw')"), 'sync recovers a lost assignment link from task notes');
 // A deadline may carry a time, in which case SP needs the timestamp form.
 const timedDeadline = evaluate("assignmentDeadlineFields('2026-11-03T14:30')");
 assert.equal(timedDeadline.deadlineDay, null, 'a timed deadline is not stored as a day-only field');

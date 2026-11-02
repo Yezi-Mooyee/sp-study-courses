@@ -985,6 +985,7 @@
       }
       let isSyncingAll = false;
       async function syncAssignments() {
+        recoverAssignmentLinks();
         const groups = new Map();
         for (const link of state.assignments) {
           if (!link?.taskId) continue;
