@@ -1317,10 +1317,15 @@
         const task = spTasks.find((item) => item.id === taskId);
         const links = state.assignments.filter((item) => item.taskId === taskId);
         if (!task && !links.length) return;
-        const title = $('assignment-edit-title').value.trim();
+        let title = $('assignment-edit-title').value.trim();
         const description = $('assignment-edit-description').value;
         const due = $('assignment-edit-deadline').value || null;
         const timeEstimate = (Number($('assignment-edit-estimate').value) || 0) * 60000;
+        if (!task && title) {
+          const course = state.courses.find((entry) => links.some((link) => link.courseId === entry.id));
+          const prefix = course?.taskPrefix || (course ? `[${course.name}]` : '');
+          if (prefix && !title.startsWith(prefix)) title = `${prefix} ${title}`.trim();
+        }
         for (const link of links) Object.assign(link, { title, description, deadline: due, timeEstimate });
         if (task) {
           const meta = String(task.notes || '').split('\n').filter((line) => /^Course( ID| IDs)?:/.test(line)).join('\n');
