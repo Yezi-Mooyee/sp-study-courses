@@ -986,7 +986,7 @@
         const meta = `Course: ${course.name}\nCourse IDs: ${(group?.courses || [course]).map((entry) => entry.id).join(', ')}`;
         const taskId = await PluginAPI.addTask({
           title: `${course.taskPrefix || `[${course.name}]`} ${title}`.trim(),
-          projectId: course.projectId || await assignmentProjectId(),
+          projectId: await assignmentProjectId(),
           tagIds: await courseTaskTagIds(course, '作业'),
           notes: assignmentNotes(description, meta),
           dueDay: null,
@@ -1031,7 +1031,7 @@
           const course = state.courses.find((entry) => links.some((item) => item.courseId === entry.id));
           if (!link.title || !course || typeof PluginAPI.addTask !== 'function') continue;
           const meta = `Course: ${course.name}\nCourse IDs: ${links.map((item) => item.courseId).join(', ')}`;
-          const id = await PluginAPI.addTask({ title: link.title, projectId: link.projectId || await assignmentProjectId(), tagIds: await courseTaskTagIds(course, '作业'), notes: assignmentNotes(link.description, meta), dueDay: null, timeEstimate: link.timeEstimate || 0 });
+          const id = await PluginAPI.addTask({ title: link.title, projectId: await assignmentProjectId(), tagIds: await courseTaskTagIds(course, '作业'), notes: assignmentNotes(link.description, meta), dueDay: null, timeEstimate: link.timeEstimate || 0 });
           const updates = assignmentDeadlineFields(link.deadline);
           if (settings.assignmentToday !== false) updates.dueDay = localDate(new Date());
           if (Object.keys(updates).length) await PluginAPI.updateTask(id, updates);

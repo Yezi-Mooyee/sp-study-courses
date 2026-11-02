@@ -129,7 +129,7 @@
     "PATTERN": "周次模式",
     "PREVIEW_SUMMARY": "有效 {{valid}} · 已修正 {{corrected}} · 无效 {{invalid}}",
     "PREVIOUS": "上一周",
-    "PROJECT": "作业所属项目",
+    "PROJECT": "课程任务项目",
     "PROJECT_NAME": "项目名",
     "PROJECT_PREVIEW": "归入「{{name}}」",
     "PROJECT_SUFFIX": "后缀",

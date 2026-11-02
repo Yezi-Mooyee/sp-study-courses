@@ -197,7 +197,6 @@ Package the generated `dist/index.html`, not the readable source at the reposito
 
 #### 课程作业
 - 可从课程卡片或「作业」视图创建作业
-- 可选择作业所属的 SP 项目
 - 在「作业」视图集中查看作业所属课程、截止日期与完成状态
 - 可修改标题、截止日期（可带时刻，也可直接选之后某节课）与预计耗时，或从插件列表移除（不删除 SP 任务）
 - 新作业默认加入今天、归入 `作业[Course]`；是否加入今天和项目名都可配置

@@ -129,7 +129,7 @@
     "PATTERN": "Week pattern",
     "PREVIEW_SUMMARY": "{{valid}} valid · {{corrected}} corrected · {{invalid}} invalid",
     "PREVIOUS": "Previous",
-    "PROJECT": "Assignment project",
+    "PROJECT": "Course task project",
     "PROJECT_NAME": "Name",
     "PROJECT_PREVIEW": "Tasks go to {{name}}",
     "PROJECT_SUFFIX": "Suffix",
