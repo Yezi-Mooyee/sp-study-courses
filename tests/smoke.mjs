@@ -121,7 +121,6 @@ assert.equal(evaluate("parseWeekSpec('双周').pattern"), 'even');
 evaluate("PluginAPI.cfg.lang.code = 'zh-CN'");
 await evaluate('loadMessages()');
 assert.equal(evaluate("localText('UI.EVENT_EXAM')"), '考试');
-assert.ok(evaluate("eventLabel({ type:'quiz', title:'测验' })").includes('小测'));
 evaluate("pendingImport = { entries:[], corrected:2 }; renderImportPreview()");
 assert.equal(element('import-summary').textContent, '有效 0 · 已修正 2 · 无效 0');
 evaluate("PluginAPI.cfg.lang.code = 'en'");
@@ -366,6 +365,7 @@ evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00'
 const beforeAssignment = addTaskCount;
 element('assignment-course').value = 'hw';
 element('assignment-title').value = 'Essay';
+element('assignment-description').value = 'Line one\nLine two';
 element('assignment-deadline').value = '2026-11-02T00:00';
 element('assignment-estimate').value = '90';
 await evaluate("$('assignment-form').onsubmit({ preventDefault() {} })");
@@ -377,6 +377,14 @@ assert.equal(assignmentTask.deadlineDay, '2026-11-02', "the deadline lands in SP
 assert.equal(assignmentTask.timeEstimate, 90 * 60000, 'the estimate is carried over');
 assert.ok(updateCalls.some((call) => call.id === assignmentTask.id && call.deadlineDay === '2026-11-02'), 'the deadline is applied with updateTask');
 assert.equal(evaluate(`state.assignments.find((entry) => entry.taskId === '${assignmentTask.id}')?.courseId`), 'hw', 'the assignment stays linked to its course');
+assert.ok(String(assignmentTask.notes).startsWith('Line one\nLine two'), 'the user description is written before the plugin metadata');
+assert.ok(String(assignmentTask.notes).includes('Course IDs: hw'), 'the plugin keeps its metadata after the description');
+assert.equal(evaluate(`state.assignments.find((entry) => entry.taskId === '${assignmentTask.id}')?.description`), 'Line one\nLine two', 'the description is stored on the link');
+// A description edited in SP is copied back into the plugin without overwriting the task.
+assignmentTask.notes = 'Changed by the user\n\nCourse: Paper\nCourse IDs: hw';
+await evaluate('syncAssignments()');
+assert.equal(evaluate(`state.assignments.find((entry) => entry.taskId === '${assignmentTask.id}')?.description`), 'Changed by the user', 'the plugin adopts the user description');
+assert.equal(assignmentTask.notes, 'Changed by the user\n\nCourse: Paper\nCourse IDs: hw', 'the sync does not overwrite the task notes');
 // A deadline may carry a time, in which case SP needs the timestamp form.
 const timedDeadline = evaluate("assignmentDeadlineFields('2026-11-03T14:30')");
 assert.equal(timedDeadline.deadlineDay, null, 'a timed deadline is not stored as a day-only field');

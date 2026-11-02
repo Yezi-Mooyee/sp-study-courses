@@ -82,6 +82,7 @@
       input, select, textarea, button { font: inherit; }
       input, select, textarea { box-sizing: border-box; width: 100%; padding: var(--s); color: inherit; background: var(--card-bg, #fff); border: 1px solid var(--divider-color); border-radius: 4px; }
       input[type="checkbox"] { width: auto; min-height: 20px; }
+      textarea { resize: vertical; max-width: 100%; }
       .check { display: flex; align-items: center; gap: var(--s); }
       .check input { width: auto; min-height: 20px; }
       dialog { font-size: 16px; }
@@ -94,9 +95,6 @@
       dialog::backdrop { background: #0006; }
       dialog form { display: grid; gap: var(--s2); }
       .empty { color: var(--text-color-muted); text-align: center; padding: var(--s3); }
-      .status { border-left: 5px solid var(--plugin-accent, var(--c-accent)); }
-      .status-main { font-size: 1.15rem; }
-      .status-main strong { color: var(--plugin-accent, var(--c-accent)); }
       .primary { background: var(--plugin-accent, var(--c-accent)); }
       body[data-density="compact"] { --s3: 16px; --s2: 10px; --s: 6px; }
       .hidden-input { display: none; }
@@ -286,7 +284,7 @@
       const $ = (id) => document.getElementById(id);
       const selectedWeekdays = (id) => Array.from($(id).selectedOptions).map((option) => Number(option.value));
       const setSelectedWeekdays = (id, days) => { const chosen = days.length ? days : [1]; Array.from($(id).options).forEach((option) => { option.selected = chosen.includes(Number(option.value)); }); };
-      const isMobile = () => matchMedia('(max-width: 680px)').matches;
+      const isMobile = () => ['android', 'ios'].includes(String(PluginAPI.cfg?.platform || '').toLowerCase());
       // Translations live in i18n/*.json and are resolved by the host. The strings
       // only a synchronous render path needs are cached once at startup; everything
       // else calls PluginAPI.translate directly.
@@ -505,8 +503,15 @@
           : task
             ? `<button class="plain" type="button" data-assignment-action="edit" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.EDIT'))}</button>`
             : '';
-        const unlink = archived ? '' : `<button class="plain" type="button" data-assignment-action="unlink" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.ASSIGNMENT_UNLINK'))}</button>`;
-        return `<article class="assignment-row"><div class="assignment-main"><strong>${esc(task?.title || await tr('UI.ASSIGNMENT_MISSING'))}</strong><div class="assignment-meta muted">${metaText}${badgeHtml ? ` · ${badgeHtml}` : ''}</div></div><div class="assignment-actions">${actions}${unlink}</div></article>`;
+        const unlink = '';
+        return `<article class="assignment-row" data-task-id="${esc(row.taskId)}"${archived ? ' data-archived="true"' : ''}><div class="assignment-main"><strong>${esc(task?.title || await tr('UI.ASSIGNMENT_MISSING'))}</strong><div class="assignment-meta muted">${metaText}${badgeHtml ? ` · ${badgeHtml}` : ''}</div></div><div class="assignment-actions">${actions}${unlink}</div></article>`;
+      }
+      async function unlinkAssignment(taskId) {
+        if (!confirm(await tr('UI.ASSIGNMENT_UNLINK_CONFIRM'))) return;
+        state.assignments = state.assignments.filter((item) => item.taskId !== taskId);
+        if (!state.ignoredAssignments.includes(taskId)) state.ignoredAssignments.push(taskId);
+        await save(); await render();
+        PluginAPI.showSnack?.({ msg: await tr('UI.ASSIGNMENT_UNLINKED'), type: 'SUCCESS' });
       }
       async function renderAssignments() {
         await refreshTasks();
@@ -616,6 +621,16 @@
       }
 
       function getCurrentCourse() { return liveContext().current; }
+      function timetableHighlights(now = new Date()) {
+        const week = semesterWeek(now);
+        const weekday = now.getDay() || 7;
+        if (!week || week < 1 || week > state.semester.weeks) return {};
+        const minutes = now.getHours() * 60 + now.getMinutes();
+        const today = coursesForWeek(week).filter((course) => Number(course.weekday) === weekday).sort((a, b) => a.startTime.localeCompare(b.startTime));
+        const current = today.find((course) => minutesOfDay(course.startTime) <= minutes && minutes < minutesOfDay(course.endTime));
+        const next = !current ? today.find((course) => minutesOfDay(course.startTime) > minutes) : null;
+        return { currentId: current?.id, nextId: next?.id };
+      }
       const clockTime = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
       function weekStatistics(week) {
         const courses = week >= 1 && week <= state.semester.weeks ? coursesForWeek(week) : [];
@@ -638,21 +653,6 @@
         const busy = stats.busySlot ? `${await tr(`DAY.${stats.busySlot.day}`)} ${clockTime(stats.busySlot.from)}–${clockTime(stats.busySlot.to)}` : '—';
         const items = [['UI.STAT_WEEK_HOURS', `${(stats.totalMinutes / 60).toFixed(1)} h`], ['UI.STAT_TODAY_HOURS', `${(stats.todayMinutes / 60).toFixed(1)} h`], ['UI.STAT_EARLY', stats.earlyCount], ['UI.STAT_LATE', stats.lateCount], ['UI.STAT_PROGRESS', `${stats.progress}%`], ['UI.STAT_FREE', gap], ['UI.STAT_BUSY', busy]];
         return (await Promise.all(items.filter(([key]) => !settings.hiddenStats.includes(key)).map(async ([key, value]) => `<div class="stat"><div class="muted">${esc(await tr(key))}</div><strong>${esc(value)}</strong></div>`))).join('');
-      }
-
-      async function renderStatus() {
-        const context = liveContext();
-        if (context.current) {
-          const remaining = minutesOfDay(context.current.endTime) - context.currentMinutes;
-          $('current-status').innerHTML = esc(await tr('UI.CURRENT', { name: context.current.name, time: `${context.current.startTime}-${context.current.endTime}` }));
-          $('next-status').textContent = await tr('UI.UNTIL_END', { minutes: remaining });
-        } else {
-          $('current-status').textContent = await tr('UI.FREE_NOW');
-          if (context.next) {
-            const untilStart = Math.max(1, Math.ceil((context.next.start.getTime() - Date.now()) / 60000));
-            $('next-status').textContent = `${await tr('UI.NEXT_CLASS', { name: context.next.course.name, time: `${localDate(context.next.start)} ${context.next.course.startTime}` })} · ${await tr('UI.SINCE_START', { minutes: untilStart })}`;
-          } else $('next-status').textContent = await tr('UI.NO_NEXT');
-        }
       }
 
       async function applyTranslations() {
@@ -711,20 +711,20 @@
         if (sharedTimeLabels) weekHtml = `<div class="timeline-axis"><div class="timeline-hours">${timelineHours}</div></div>`;
         const isCurrentWeek = selectedWeek === semesterWeek(new Date());
         const todayWeekday = new Date().getDay() || 7;
-        const nextCourseId = isCurrentWeek ? liveContext().next?.course?.id : null;
+        const highlight = isCurrentWeek ? timetableHighlights() : {};
+        const nextCourseId = highlight.nextId;
         for (const day of weekdays) {
           const active = weekCourses.filter((course) => Number(course.weekday) === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
-          if (effectiveDisplayMode === 'list') { const currentCourse = isCurrentWeek ? getCurrentCourse() : null; const today = isCurrentWeek && day === todayWeekday; weekHtml += `<div class="day${today ? ' today' : ''}"><h3>${esc(await tr(`DAY.${day}`))}${today ? ` · ${esc(await tr('UI.VIEW_TODAY'))}` : ''}</h3>${active.length ? active.map((course) => `<div class="class-card${currentCourse?.id === course.id ? ' current-course' : ''}${nextCourseId === course.id && currentCourse?.id !== course.id ? ' next-course' : ''}${conflicts.has(course.id) ? ' danger' : ''}" data-course-id="${esc(course.id)}" role="button" tabindex="0" style="--course-color:${esc(course.color)}"><strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`).join('') : ''}</div>`; }
+          if (effectiveDisplayMode === 'list') { const currentCourseId = isCurrentWeek ? highlight.currentId : null; const today = isCurrentWeek && day === todayWeekday; weekHtml += `<div class="day${today ? ' today' : ''}"><h3>${esc(await tr(`DAY.${day}`))}${today ? ` · ${esc(await tr('UI.VIEW_TODAY'))}` : ''}</h3>${active.length ? active.map((course) => `<div class="class-card${currentCourseId === course.id ? ' current-course' : ''}${nextCourseId === course.id ? ' next-course' : ''}${conflicts.has(course.id) ? ' danger' : ''}" data-course-id="${esc(course.id)}" role="button" tabindex="0" style="--course-color:${esc(course.color)}"><strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`).join('') : ''}</div>`; }
           else {
-            const currentCourse = getCurrentCourse();
-            const cards = timelineLayout(active).map(({ course, lane, lanes }) => { const top = Math.max(0, (minutesOfDay(course.startTime) - 7 * 60)); const height = Math.max(30, minutesOfDay(course.endTime) - minutesOfDay(course.startTime)); const label = settings.timeLabels === 'each' ? `<div class="timeline-time-label">${esc(course.startTime)}</div>` : ''; const width = 100 / lanes; return `<div class="class-card timeline-card${conflicts.has(course.id) ? ' danger' : ''}${currentCourse?.id === course.id ? ' current-course' : ''}" data-course-id="${esc(course.id)}" role="button" tabindex="0" style="--course-color:${esc(course.color)};top:${top}px;height:${height}px;left:calc(${lane * width}% + 2px);right:auto;width:calc(${width}% - 4px)">${label}<strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('');
+            const currentCourseId = isCurrentWeek ? highlight.currentId : null;
+            const cards = timelineLayout(active).map(({ course, lane, lanes }) => { const top = Math.max(0, (minutesOfDay(course.startTime) - 7 * 60)); const height = Math.max(30, minutesOfDay(course.endTime) - minutesOfDay(course.startTime)); const label = settings.timeLabels === 'each' ? `<div class="timeline-time-label">${esc(course.startTime)}</div>` : ''; const width = 100 / lanes; return `<div class="class-card timeline-card${conflicts.has(course.id) ? ' danger' : ''}${currentCourseId === course.id ? ' current-course' : ''}${nextCourseId === course.id ? ' next-course' : ''}" data-course-id="${esc(course.id)}" role="button" tabindex="0" style="--course-color:${esc(course.color)};top:${top}px;height:${height}px;left:calc(${lane * width}% + 2px);right:auto;width:calc(${width}% - 4px)">${label}<strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('');
             const now = new Date(), nowMinutes = now.getHours() * 60 + now.getMinutes();
             const current = selectedWeek === semesterWeek(now) && day === (now.getDay() || 7) && nowMinutes >= 7 * 60 && nowMinutes <= 22 * 60 ? `<div class="current-time-line" style="top:${nowMinutes - 7 * 60}px"></div>` : '';
             weekHtml += `<div class="day"><h3>${esc(await tr(`DAY.${day}`))}</h3><div class="timeline"><div class="timeline-track">${current}${cards}</div></div></div>`;
           }
         }
         $('timetable').innerHTML = weekHtml || `<div class="empty">${esc(await tr('UI.NO_CLASSES'))}</div>`;
-        await renderStatus();
         $('week-stats').innerHTML = await statisticsHtml(selectedWeek);
       }
 
@@ -1011,6 +1011,33 @@
         }
       }
       let isSyncingAll = false;
+      async function syncAssignments() {
+        const groups = new Map();
+        for (const link of state.assignments) {
+          if (!link?.taskId) continue;
+          if (!groups.has(link.taskId)) groups.set(link.taskId, []);
+          groups.get(link.taskId).push(link);
+        }
+        for (const [taskId, links] of groups) {
+          const task = spTasks.find((item) => item.id === taskId);
+          if (task) {
+            // The user may edit the task notes in SP; copy their text back into the
+            // plugin, but never overwrite the SP task from here.
+            const description = assignmentDescriptionFromNotes(task.notes);
+            if (links[0].description !== description) links.forEach((link) => { link.description = description; });
+            continue;
+          }
+          const link = links[0];
+          const course = state.courses.find((entry) => links.some((item) => item.courseId === entry.id));
+          if (!link.title || !course || typeof PluginAPI.addTask !== 'function') continue;
+          const meta = `Course: ${course.name}\nCourse IDs: ${links.map((item) => item.courseId).join(', ')}`;
+          const id = await PluginAPI.addTask({ title: link.title, projectId: link.projectId || await assignmentProjectId(), tagIds: await courseTaskTagIds(course, '作业'), notes: assignmentNotes(link.description, meta), dueDay: null, timeEstimate: link.timeEstimate || 0 });
+          const updates = assignmentDeadlineFields(link.deadline);
+          if (settings.assignmentToday !== false) updates.dueDay = localDate(new Date());
+          if (Object.keys(updates).length) await PluginAPI.updateTask(id, updates);
+          links.forEach((item) => { item.taskId = id; });
+        }
+      }
       async function syncCourses(courses, now = new Date(), kind = 'manual') {
         if (!Array.isArray(courses) || !courses.length) return false;
         if (typeof PluginAPI.addTask !== 'function') { PluginAPI.showSnack?.({ msg: await tr('UI.SYNC_UNSUPPORTED'), type: 'ERROR' }); return false; }
@@ -1024,6 +1051,7 @@
           const weeks = syncWindowWeeks(now);
           const projectId = await courseProjectId();
           for (const course of courses) await syncCourseOccurrences(course, index, weeks, projectId, now);
+          await syncAssignments();
           settings.lastSyncAt = now.getTime();
           settings.lastSyncKind = kind;
           try { await saveSettings(); } catch (error) { console.error(error); }
@@ -1058,6 +1086,8 @@
         const missing = state.courses.some((course) => occurrencesInWeeks(course, weeks, now, settings.skipOngoing === true).some((occurrence) => !index.has(`${course.id}|${localDate(occurrence.start)}`)));
         if (missing) await syncCourses(state.courses, now, 'auto');
         else {
+          await syncAssignments();
+          await save();
           settings.lastSyncAt = now.getTime();
           settings.lastSyncKind = 'auto';
           try { await saveSettings(); } catch (error) { console.error(error); }
@@ -1189,6 +1219,7 @@
         PluginAPI.showSnack({ msg: await tr('UI.SAVED'), type: 'SUCCESS' });
       };
       $('courses').onclick = async (event) => {
+        if (event.target.closest('summary')) return;
         const button = event.target.closest('[data-action]');
         if (!button) {
           const card = event.target.closest('[data-course-group]');
@@ -1212,8 +1243,13 @@
         const group = groupForKey(key);
         const course = group?.representative || state.courses.find((entry) => entry.id === key); if (!course) return;
         if (typeof PluginAPI.addTask !== 'function') { PluginAPI.showSnack?.({ msg: await tr('UI.SYNC_UNSUPPORTED'), type: 'ERROR' }); return; }
-        const taskId = await createAssignmentTask(course, group, { title: $('assignment-title').value.trim(), description: $('assignment-description').value, deadline: $('assignment-deadline').value || null, timeEstimate: (Number($('assignment-estimate').value) || 0) * 60000 });
-        (group?.courses || [course]).forEach((entry) => state.assignments.push({ taskId, courseId: entry.id }));
+        const title = $('assignment-title').value.trim();
+        const description = $('assignment-description').value;
+        const deadline = $('assignment-deadline').value || null;
+        const timeEstimate = (Number($('assignment-estimate').value) || 0) * 60000;
+        const taskId = await createAssignmentTask(course, group, { title, description, deadline, timeEstimate });
+        const metadata = { title: `${course.taskPrefix || `[${course.name}]`} ${title}`.trim(), description, deadline, timeEstimate, projectId: course.projectId || null };
+        (group?.courses || [course]).forEach((entry) => state.assignments.push({ taskId, courseId: entry.id, ...metadata }));
         await save(); await refreshTasks(); $('assignment-dialog').close(); await render();
         PluginAPI.showSnack({ msg: await tr('UI.CREATED'), type: 'SUCCESS' });
       };
@@ -1252,14 +1288,7 @@
         }
         const taskId = button.dataset.taskId;
         if (button.dataset.assignmentAction === 'edit') return openAssignmentEdit(taskId);
-        if (button.dataset.assignmentAction === 'unlink') {
-          if (!confirm(await tr('UI.ASSIGNMENT_UNLINK_CONFIRM'))) return;
-          state.assignments = state.assignments.filter((item) => item.taskId !== taskId);
-          if (!state.ignoredAssignments.includes(taskId)) state.ignoredAssignments.push(taskId);
-          await save(); await render();
-          PluginAPI.showSnack?.({ msg: await tr('UI.ASSIGNMENT_UNLINKED'), type: 'SUCCESS' });
-          return;
-        }
+        if (button.dataset.assignmentAction === 'unlink') { await unlinkAssignment(taskId); return; }
         if (button.dataset.assignmentAction === 'restore') {
           const restored = state.archivedAssignments.filter((item) => item.taskId === taskId);
           state.archivedAssignments = state.archivedAssignments.filter((item) => item.taskId !== taskId);
@@ -1269,10 +1298,29 @@
           return;
         }
         if (button.dataset.assignmentAction === 'remove-archived') {
+          if (!confirm(await tr('UI.REMOVE_ARCHIVED_CONFIRM'))) return;
           state.archivedAssignments = state.archivedAssignments.filter((item) => item.taskId !== taskId);
           await save(); await render();
         }
       };
+      let assignmentTouchX = null, assignmentTouchRow = null;
+      $('assignments-view').addEventListener('contextmenu', (event) => {
+        const row = event.target.closest('.assignment-row[data-task-id]');
+        if (!row || row.dataset.archived) return;
+        event.preventDefault();
+        unlinkAssignment(row.dataset.taskId).catch((error) => console.error(error));
+      });
+      $('assignments-view').addEventListener('touchstart', (event) => {
+        const row = event.target.closest('.assignment-row[data-task-id]');
+        assignmentTouchRow = row && !row.dataset.archived ? row : null;
+        assignmentTouchX = assignmentTouchRow ? event.touches[0].clientX : null;
+      }, { passive: true });
+      $('assignments-view').addEventListener('touchend', (event) => {
+        if (assignmentTouchRow && assignmentTouchX !== null && event.changedTouches[0].clientX - assignmentTouchX < -50) {
+          unlinkAssignment(assignmentTouchRow.dataset.taskId).catch((error) => console.error(error));
+        }
+        assignmentTouchRow = null; assignmentTouchX = null;
+      });
       $('assignment-edit-form').onsubmit = async (event) => {
         event.preventDefault();
         const taskId = $('assignment-edit-id').value;
@@ -1283,6 +1331,8 @@
         if (!due) changes.deadlineRemindAt = null;
         try {
           await PluginAPI.updateTask(taskId, changes);
+          for (const link of state.assignments.filter((item) => item.taskId === taskId)) Object.assign(link, { title: changes.title, description: $('assignment-edit-description').value, deadline: due, timeEstimate: changes.timeEstimate });
+          await save();
           $('assignment-edit-dialog').close();
           await refreshTasks(); await render();
           PluginAPI.showSnack?.({ msg: await tr('UI.ASSIGNMENT_SAVED'), type: 'SUCCESS' });
@@ -1882,7 +1932,6 @@ $('event-course').innerHTML = `<option value="">${localText('UI.NONE')}</option>
       $('export-json').onclick = async () => { await sendDownload(`${state.semester.name || 'timetable'}.json`.replace(/[<>:"/\\|?*]/g, '_'), JSON.stringify({ ...state, settings }, null, 2), 'DOWNLOAD_TEXT'); $('export-dialog').close(); };
 
       async function init() { await load(); initialized = true; applySettings(); await loadMessages(); await applyTranslations(); renderSemesterOptions(); await renderSyncStatus(); await render(); if (!autoCheckedOnOpen) { autoCheckedOnOpen = true; setTimeout(() => autoSyncTick().catch((error) => console.error(error)), 1000); } }
-      setInterval(() => { if (document.visibilityState === 'visible') activeView === 'timetable' ? renderStatus() : null; }, 60000);
       if (typeof PluginAPI.registerHook === 'function' && PluginAPI.Hooks) {
         PluginAPI.registerHook(PluginAPI.Hooks.LANGUAGE_CHANGE, async () => { await loadMessages(); await applyTranslations(); await render(); if (pendingImport) renderImportPreview(); });
         PluginAPI.registerHook(PluginAPI.Hooks.PERSISTED_DATA_CHANGED, init);

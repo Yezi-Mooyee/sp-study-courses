@@ -229,7 +229,8 @@
     "SYNCED_NO_CHANGES": "已同步（任务无变更）",
     "EARLY_STUDY": "早自习",
     "EVENING_STUDY": "晚自习",
-    "PERIOD_RANGE": "第 {{from}}–{{to}} 节"
+    "PERIOD_RANGE": "第 {{from}}–{{to}} 节",
+    "REMOVE_ARCHIVED_CONFIRM": "从归档中移除这个作业？Super Productivity 的任务会保留。"
   },
   "DAY": {
     "1": "周一",

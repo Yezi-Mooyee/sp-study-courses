@@ -229,7 +229,8 @@
     "SYNCED_NO_CHANGES": "Synced (no task changes)",
     "EARLY_STUDY": "Morning self-study",
     "EVENING_STUDY": "Evening self-study",
-    "PERIOD_RANGE": "Periods {{from}}–{{to}}"
+    "PERIOD_RANGE": "Periods {{from}}–{{to}}",
+    "REMOVE_ARCHIVED_CONFIRM": "Remove this assignment from the archive? The Super Productivity task stays."
   },
   "DAY": {
     "1": "Monday",
