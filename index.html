@@ -63,7 +63,6 @@
       .help-copy { max-height: 68vh; overflow: auto; line-height: 1.6; }
       .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s); }
       .stat { padding: var(--s2); border: 1px solid var(--divider-color); border-radius: 6px; }
-      .stat-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s); }
       .sync-panel { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); flex-wrap: wrap; }
       .sync-copy { display: flex; align-items: center; gap: var(--s); flex-wrap: wrap; }
       .assignment-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: var(--s2); border: 1px solid var(--divider-color); border-radius: 6px; margin-bottom: var(--s); }
@@ -97,7 +96,7 @@
         .toolbar { align-items: flex-start; } .toolbar h1 { font-size: 1.2rem; } .toolbar .actions { width: 100%; display: flex; flex-wrap: wrap; }
         .mobile-only { display: inline-flex; }
         .week-grid, .week-grid.with-time-axis { display: block; overflow: visible; } .timeline-axis { display: none; } .day { display: block; padding: 6px 0; border-bottom: 1px solid var(--divider-color); } .day h3 { margin: 0 0 4px; font-size: .85rem; } .day .class-card { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px; margin-bottom: 4px; } .day .class-card .class-time { order: -1; flex: 0 0 48px; font-size: .78rem; } .day .class-card strong { flex: 1; font-size: .85rem; overflow-wrap: anywhere; } .day .class-card .muted { display: none; }
-        .view-tabs { display: none; } .course-bottom, .stat-options { grid-template-columns: 1fr; } .course-actions { width: 100%; } .course-actions > button, .course-more { flex: 1 1 0; } .course-more > summary { text-align: center; } .course-more-menu { min-width: 160px; }
+        .view-tabs { display: none; } .course-bottom { grid-template-columns: 1fr; } .course-actions { width: 100%; } .course-actions > button, .course-more { flex: 1 1 0; } .course-more > summary { text-align: center; } .course-more-menu { min-width: 160px; }
         .assignment-row { flex-direction: column; align-items: stretch; } .assignment-actions { justify-content: flex-start; } .sync-panel { align-items: flex-start; }
         button, summary, input, select { min-height: 44px; } dialog { box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; border: 0; } dialog form { min-height: calc(100dvh - 32px); align-content: start; }
         .preview-table, .preview-table tbody, .preview-table tr, .preview-table td { display: block; width: 100%; box-sizing: border-box; } .preview-table thead { display: none; } .preview-table tr { margin-bottom: 10px; padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px; } .preview-table td { border: 0; padding: 3px 0; }
@@ -228,7 +227,7 @@
         </fieldset>
         <label><span data-i18n="UI.TIME_LABELS">Timeline time labels</span><select id="settings-time-labels"><option value="each" data-i18n="UI.TIME_EACH">Show on every course</option><option value="shared" data-i18n="UI.TIME_SHARED">Merge identical times on the left</option></select></label>
         <fieldset><legend data-i18n="UI.SYNC">Sync</legend><label class="check"><input id="settings-skip-ongoing" type="checkbox" /><span data-i18n="UI.SKIP_ONGOING">Also skip a class once it has started</span></label><label class="check"><input id="settings-assignment-today" type="checkbox" /><span data-i18n="UI.ASSIGNMENT_TODAY">Add new assignments to today</span></label></fieldset>
-        <fieldset><legend data-i18n="UI.STATS_VISIBILITY">Show statistics</legend><div id="settings-stat-options" class="stat-options"></div></fieldset>
+
         <div class="actions"><button id="settings-cancel" type="button" class="plain" data-i18n="UI.CANCEL">Cancel</button><button class="primary" data-i18n="UI.SAVE">Save</button></div>
       </form>
     </dialog>
@@ -252,7 +251,6 @@
 
     <script>
       let state = { version: 3, semesterId: 'default', semester: { name: '', startDate: '', weeks: 18 }, courses: [], assignments: [], archivedAssignments: [], ignoredAssignments: [], ignoredAssignments: [], events: [], exceptions: [], semesters: {} };
-      const STAT_KEYS = ['UI.STAT_WEEK_HOURS', 'UI.STAT_TODAY_HOURS', 'UI.STAT_EARLY', 'UI.STAT_LATE', 'UI.STAT_PROGRESS', 'UI.STAT_FREE', 'UI.STAT_BUSY'];
       // Synced course tasks must live in a project, otherwise every one of them
       // lands in the Inbox, which is a real project, not a filter. The suffix
       // exists to make the name recognisable at a glance without looking like a
@@ -260,7 +258,7 @@
       const DEFAULT_PROJECT_NAME = '课程';
       const DEFAULT_ASSIGNMENT_PROJECT_NAME = '作业';
       const DEFAULT_PROJECT_SUFFIX = '[Course]';
-      let settings = { density: 'comfortable', language: 'auto', accent: 'theme', customColor: '#3b82f6', showWeekends: true, displayMode: 'timeline', timeLabels: 'shared', courseSort: 'time', hiddenStats: [], projectName: DEFAULT_PROJECT_NAME, assignmentProjectName: DEFAULT_ASSIGNMENT_PROJECT_NAME, useProjectSuffix: true, projectSuffix: DEFAULT_PROJECT_SUFFIX, assignmentToday: true, autoSync: true, lastSyncAt: null, lastSyncKind: null };
+      let settings = { density: 'comfortable', language: 'auto', accent: 'theme', customColor: '#3b82f6', showWeekends: true, displayMode: 'timeline', timeLabels: 'shared', courseSort: 'time', projectName: DEFAULT_PROJECT_NAME, assignmentProjectName: DEFAULT_ASSIGNMENT_PROJECT_NAME, useProjectSuffix: true, projectSuffix: DEFAULT_PROJECT_SUFFIX, assignmentToday: true, autoSync: true, lastSyncAt: null, lastSyncKind: null };
       let projects = [];
       let tags = [];
       let selectedWeek = 1;
@@ -337,7 +335,6 @@
         }
         displayMode = settings.displayMode === 'list' ? 'list' : 'timeline';
         settings.courseSort = settings.courseSort === 'name' ? 'name' : 'time';
-        settings.hiddenStats = Array.isArray(settings.hiddenStats) ? settings.hiddenStats.filter((key) => STAT_KEYS.includes(key)) : [];
         settings.timeLabels = settings.timeLabels === 'each' ? 'each' : 'shared';
         settings.skipOngoing = settings.skipOngoing === true;
         settings.assignmentToday = settings.assignmentToday !== false;
@@ -494,9 +491,7 @@
         const badgeHtml = badges.join(' ');
         const actions = archived
           ? `<button class="plain" type="button" data-assignment-action="restore" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.RESTORE'))}</button><button class="plain" type="button" data-assignment-action="remove-archived" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.REMOVE_ARCHIVED'))}</button>`
-          : task
-            ? `<button class="plain" type="button" data-assignment-action="edit" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.EDIT'))}</button>`
-            : '';
+          : `<button class="plain" type="button" data-assignment-action="edit" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.EDIT'))}</button>`;
         return `<article class="assignment-row" data-task-id="${esc(row.taskId)}"${archived ? ' data-archived="true"' : ''}><div class="assignment-main"><strong>${esc(row.title || task?.title || await tr('UI.ASSIGNMENT_TITLE'))}</strong><div class="assignment-meta muted">${metaText}${badgeHtml ? ` · ${badgeHtml}` : ''}</div></div><div class="assignment-actions">${actions}</div></article>`;
       }
       async function unlinkAssignment(taskId) {
@@ -640,7 +635,7 @@
         const gap = stats.freeGap ? `${await tr(`DAY.${stats.freeGap.day}`)} ${clockTime(stats.freeGap.from)}–${clockTime(stats.freeGap.to)}` : '—';
         const busy = stats.busySlot ? `${await tr(`DAY.${stats.busySlot.day}`)} ${clockTime(stats.busySlot.from)}–${clockTime(stats.busySlot.to)}` : '—';
         const items = [['UI.STAT_WEEK_HOURS', `${(stats.totalMinutes / 60).toFixed(1)} h`], ['UI.STAT_TODAY_HOURS', `${(stats.todayMinutes / 60).toFixed(1)} h`], ['UI.STAT_EARLY', stats.earlyCount], ['UI.STAT_LATE', stats.lateCount], ['UI.STAT_PROGRESS', `${stats.progress}%`], ['UI.STAT_FREE', gap], ['UI.STAT_BUSY', busy]];
-        return (await Promise.all(items.filter(([key]) => !settings.hiddenStats.includes(key)).map(async ([key, value]) => `<div class="stat"><div class="muted">${esc(await tr(key))}</div><strong>${esc(value)}</strong></div>`))).join('');
+        return (await Promise.all(items.map(async ([key, value]) => `<div class="stat"><div class="muted">${esc(await tr(key))}</div><strong>${esc(value)}</strong></div>`))).join('');
       }
 
       async function applyTranslations() {
@@ -1107,13 +1102,12 @@
         $('settings-project-suffix-on').checked = settings.useProjectSuffix !== false;
         $('settings-project-suffix').value = settings.projectSuffix ?? DEFAULT_PROJECT_SUFFIX;
         await updateProjectPreview();
-        $('settings-stat-options').innerHTML = (await Promise.all(STAT_KEYS.map(async (key) => `<label class="check"><input type="checkbox" data-stat-key="${key}" ${settings.hiddenStats.includes(key) ? '' : 'checked'} />${esc(await tr(key))}</label>`))).join('');
         $('settings-dialog').showModal();
       };
       $('settings-cancel').onclick = () => $('settings-dialog').close();
       $('settings-form').onsubmit = async (event) => {
         event.preventDefault();
-        settings = { ...settings, density: $('settings-density').value, accent: $('settings-accent').value, customColor: $('settings-custom-color').value, showWeekends: $('settings-weekends').checked, timeLabels: $('settings-time-labels').value, skipOngoing: $('settings-skip-ongoing').checked, assignmentToday: $('settings-assignment-today').checked, hiddenStats: [...$('settings-stat-options').querySelectorAll('[data-stat-key]:not(:checked)')].map((input) => input.dataset.statKey), projectName: projectDraft().name, assignmentProjectName: projectDraft().assignmentName, useProjectSuffix: projectDraft().suffixOn, projectSuffix: projectDraft().suffix };
+        settings = { ...settings, density: $('settings-density').value, accent: $('settings-accent').value, customColor: $('settings-custom-color').value, showWeekends: $('settings-weekends').checked, timeLabels: $('settings-time-labels').value, skipOngoing: $('settings-skip-ongoing').checked, assignmentToday: $('settings-assignment-today').checked, projectName: projectDraft().name, assignmentProjectName: projectDraft().assignmentName, useProjectSuffix: projectDraft().suffixOn, projectSuffix: projectDraft().suffix };
         await saveSettings();
         applySettings();
         await applyTranslations();
@@ -1235,12 +1229,14 @@
         PluginAPI.showSnack({ msg: await tr('UI.CREATED'), type: 'SUCCESS' });
       };
       function openAssignmentEdit(taskId) {
-        const task = spTasks.find((item) => item.id === taskId); if (!task) return;
-        $('assignment-edit-id').value = task.id;
-        $('assignment-edit-title').value = task.title || '';
-        $('assignment-edit-description').value = assignmentDescriptionFromNotes(task.notes) || state.assignments.find((item) => item.taskId === taskId)?.description || '';
-        $('assignment-edit-deadline').value = assignmentDeadlineInputValue(task);
-        $('assignment-edit-estimate').value = String(Math.round((task.timeEstimate || 0) / 60000));
+        const task = spTasks.find((item) => item.id === taskId);
+        const link = state.assignments.find((item) => item.taskId === taskId);
+        if (!task && !link) return;
+        $('assignment-edit-id').value = taskId;
+        $('assignment-edit-title').value = link?.title || task?.title || '';
+        $('assignment-edit-description').value = link?.description || assignmentDescriptionFromNotes(task?.notes) || '';
+        $('assignment-edit-deadline').value = link?.deadline || assignmentDeadlineInputValue(task);
+        $('assignment-edit-estimate').value = String(Math.round((link?.timeEstimate ?? task?.timeEstimate ?? 0) / 60000));
         $('assignment-edit-dialog').showModal();
       }
       $('assignment-edit-cancel').onclick = () => $('assignment-edit-dialog').close();
@@ -1318,22 +1314,25 @@
       $('assignment-edit-form').onsubmit = async (event) => {
         event.preventDefault();
         const taskId = $('assignment-edit-id').value;
-        const task = spTasks.find((item) => item.id === taskId); if (!task) return;
+        const task = spTasks.find((item) => item.id === taskId);
+        const links = state.assignments.filter((item) => item.taskId === taskId);
+        if (!task && !links.length) return;
+        const title = $('assignment-edit-title').value.trim();
+        const description = $('assignment-edit-description').value;
         const due = $('assignment-edit-deadline').value || null;
-        const meta = String(task.notes || '').split('\n').filter((line) => /^Course( ID| IDs)?:/.test(line)).join('\n');
-        const changes = { title: $('assignment-edit-title').value.trim(), notes: assignmentNotes($('assignment-edit-description').value, meta), timeEstimate: (Number($('assignment-edit-estimate').value) || 0) * 60000, ...assignmentDeadlineFields(due) };
-        if (!due) changes.deadlineRemindAt = null;
-        try {
-          await PluginAPI.updateTask(taskId, changes);
-          for (const link of state.assignments.filter((item) => item.taskId === taskId)) Object.assign(link, { title: changes.title, description: $('assignment-edit-description').value, deadline: due, timeEstimate: changes.timeEstimate });
-          await save();
-          $('assignment-edit-dialog').close();
-          await refreshTasks(); await render();
-          PluginAPI.showSnack?.({ msg: await tr('UI.ASSIGNMENT_SAVED'), type: 'SUCCESS' });
-        } catch (error) {
-          console.error(error);
-          PluginAPI.showSnack?.({ msg: await tr('UI.SYNC_UNSUPPORTED'), type: 'ERROR' });
+        const timeEstimate = (Number($('assignment-edit-estimate').value) || 0) * 60000;
+        for (const link of links) Object.assign(link, { title, description, deadline: due, timeEstimate });
+        if (task) {
+          const meta = String(task.notes || '').split('\n').filter((line) => /^Course( ID| IDs)?:/.test(line)).join('\n');
+          const changes = { title, notes: assignmentNotes(description, meta), timeEstimate, ...assignmentDeadlineFields(due) };
+          if (!due) changes.deadlineRemindAt = null;
+          try { await PluginAPI.updateTask(taskId, changes); }
+          catch (error) { console.error(error); }
         }
+        await save();
+        $('assignment-edit-dialog').close();
+        await refreshTasks(); await render();
+        PluginAPI.showSnack?.({ msg: await tr('UI.ASSIGNMENT_SAVED'), type: 'SUCCESS' });
       };
       function openEvent(event = null, courseId = '') {
         $('event-id').value = event?.id || '';
