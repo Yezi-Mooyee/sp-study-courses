@@ -19,7 +19,7 @@
       .day.today h3 { color: var(--plugin-accent, var(--c-accent)); }
       .class-card { border-left: 5px solid var(--course-color); padding: var(--s); }
       #timetable .class-card { cursor: pointer; }
-      #timetable .class-card:focus-visible, .course-jump-highlight { outline: 2px solid var(--plugin-accent, var(--c-accent)); outline-offset: 2px; }
+      #timetable .class-card:focus-visible { outline: 2px solid var(--plugin-accent, var(--c-accent)); outline-offset: 2px; }
       .course-list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
       .course-list-head label { display: flex; align-items: center; gap: var(--s); }
       .course-list-head select { width: auto; min-width: 110px; }
@@ -72,8 +72,6 @@
       .assignment-main { min-width: 0; overflow-wrap: anywhere; }
       .assignment-meta { font-size: .85rem; }
       .assignment-actions { display: flex; gap: var(--s); flex-wrap: wrap; justify-content: flex-end; }
-      .stat-options label { display: flex; align-items: center; gap: var(--s); }
-      .stat-options input { width: auto; min-height: 20px; }
       #course-tag-choices label { display: inline-flex; align-items: center; gap: 6px; } #course-tag-choices input { width: auto; min-height: 20px; }
       .mobile-only, .bottom-nav { display: none; }
       .class-time, .muted { color: var(--text-color-muted); font-size: .9rem; }
@@ -89,13 +87,12 @@
       dialog .actions { justify-content: flex-end; }
       button { cursor: pointer; }
       .primary, .plain { min-height: 40px; border-radius: 4px; padding: 8px 14px; }
-      .primary { border: 0; background: var(--c-accent); color: var(--text-color-most-intense); }
+      .primary { border: 0; background: var(--plugin-accent, var(--c-accent)); color: var(--text-color-most-intense); }
       .plain { border: 1px solid var(--divider-color); background: transparent; color: inherit; }
       dialog { color: var(--text-color, #222); background: var(--card-bg, #fff); border: 1px solid var(--divider-color, #ddd); border-radius: 8px; width: min(700px, calc(100vw - 32px)); }
       dialog::backdrop { background: #0006; }
       dialog form { display: grid; gap: var(--s2); }
       .empty { color: var(--text-color-muted); text-align: center; padding: var(--s3); }
-      .primary { background: var(--plugin-accent, var(--c-accent)); }
       body[data-density="compact"] { --s3: 16px; --s2: 10px; --s: 6px; }
       .hidden-input { display: none; }
       @media (max-width: 680px) {
@@ -205,7 +202,7 @@
         <button class="plain" type="button" data-expand="assignment-edit-description" data-i18n="UI.FULLSCREEN">Full screen</button>
         <label><span data-i18n="UI.DEADLINE">Deadline</span><input id="assignment-edit-deadline" type="datetime-local" /></label>
         <label><span data-i18n="UI.ESTIMATE">Estimate</span><input id="assignment-edit-estimate" type="number" min="0" step="5" /></label>
-        <div class="actions"><button id="assignment-edit-cancel" type="button" class="plain" data-i18n="UI.CANCEL">Cancel</button><button class="primary" data-i18n="UI.SAVE">Save</button></div>
+        <div class="actions"><button id="assignment-edit-archive" type="button" class="plain" data-i18n="UI.ASSIGNMENTS_ARCHIVE">Archive</button><button id="assignment-edit-remove" type="button" class="plain danger" data-i18n="UI.ASSIGNMENT_UNLINK">Remove</button><button id="assignment-edit-cancel" type="button" class="plain" data-i18n="UI.CANCEL">Cancel</button><button class="primary" data-i18n="UI.SAVE">Save</button></div>
       </form>
     </dialog>
 
@@ -451,15 +448,6 @@
       }
       const tasksForCourse = (course) => spTasks.filter((task) => taskCourse(task)?.id === course.id);
       const openTasksForCourse = (course) => tasksForCourse(course).filter((task) => !task.isDone);
-      // A task can be dated by its planned time or by a deadline; Plan and Today
-      // should show it on that day, not on every day because dueDay happens to be null.
-      function taskDay(task) {
-        if (task.dueDay) return task.dueDay;
-        if (task.dueWithTime) return localDate(new Date(task.dueWithTime));
-        if (task.deadlineDay) return task.deadlineDay;
-        if (task.deadlineWithTime) return localDate(new Date(task.deadlineWithTime));
-        return null;
-      }
       async function refreshTasks() { try { spTasks = typeof PluginAPI.getTasks === 'function' ? await PluginAPI.getTasks() : []; } catch (error) { console.error(error); } }
       // One assignment task may be linked to every course record in a group, so the
       // list dedupes by task id before joining the current SP task and course.
@@ -609,18 +597,6 @@
         const end = new Date(date); const [endHour, endMinute] = resolved.endTime.split(':').map(Number); end.setHours(endHour, endMinute, 0, 0);
         return { course: resolved, week, start, end };
       }
-      function liveContext(now = new Date()) {
-        const weekday = now.getDay() === 0 ? 7 : now.getDay();
-        const week = semesterWeek(now);
-        const currentMinutes = now.getHours() * 60 + now.getMinutes();
-        const activeWeek = week && week >= 1 && week <= state.semester.weeks ? week : null;
-        const today = activeWeek ? coursesForWeek(activeWeek).filter((course) => Number(course.weekday) === weekday).sort((a, b) => a.startTime.localeCompare(b.startTime)) : [];
-        const current = today.find((course) => minutesOfDay(course.startTime) <= currentMinutes && currentMinutes < minutesOfDay(course.endTime)) || null;
-        const next = Array.from({ length: state.semester.weeks }, (_, index) => coursesForWeek(index + 1).map((course) => occurrenceFor(course, index + 1))).flat().filter((item) => item && item.start > now).sort((a, b) => a.start - b.start)[0] || null;
-        return { weekday, week: activeWeek, current, next, currentMinutes };
-      }
-
-      function getCurrentCourse() { return liveContext().current; }
       function timetableHighlights(now = new Date()) {
         const week = semesterWeek(now);
         const weekday = now.getDay() || 7;
@@ -680,9 +656,6 @@
         });
       }
       const weekDate = (week, weekday) => { const date = new Date(`${state.semester.startDate}T00:00:00`); date.setDate(date.getDate() + (week - 1) * 7 + weekday - 1); return date; };
-      const tasksOnDate = (date) => spTasks.filter((task) => taskDay(task) === date && !task.isDone);
-      const eventsOnDate = (date) => state.events.filter((event) => event.date === date).sort((a, b) => String(a.time || '23:59').localeCompare(String(b.time || '23:59')));
-      const eventLabel = (event) => `<span class="badge">${esc(localText(`UI.EVENT_${String(event.type).toUpperCase()}`))}</span> ${event.time ? `${esc(event.time)} ` : ''}${esc(event.title)}`;
       async function render() {
         document.querySelectorAll('.view-panel').forEach((panel) => { panel.hidden = panel.id !== `view-${activeView}`; });
         document.querySelectorAll('.view-tab').forEach((button) => button.classList.toggle('active', button.dataset.view === activeView));
@@ -1024,7 +997,7 @@
             // The user may edit the task notes in SP; copy their text back into the
             // plugin, but never overwrite the SP task from here.
             const description = assignmentDescriptionFromNotes(task.notes);
-            if (links[0].description !== description) links.forEach((link) => { link.description = description; });
+            if (description && links[0].description !== description) links.forEach((link) => { link.description = description; });
             continue;
           }
           const link = links[0];
@@ -1257,12 +1230,25 @@
         const task = spTasks.find((item) => item.id === taskId); if (!task) return;
         $('assignment-edit-id').value = task.id;
         $('assignment-edit-title').value = task.title || '';
-        $('assignment-edit-description').value = assignmentDescriptionFromNotes(task.notes);
+        $('assignment-edit-description').value = assignmentDescriptionFromNotes(task.notes) || state.assignments.find((item) => item.taskId === taskId)?.description || '';
         $('assignment-edit-deadline').value = assignmentDeadlineInputValue(task);
         $('assignment-edit-estimate').value = String(Math.round((task.timeEstimate || 0) / 60000));
         $('assignment-edit-dialog').showModal();
       }
       $('assignment-edit-cancel').onclick = () => $('assignment-edit-dialog').close();
+      $('assignment-edit-archive').onclick = async () => {
+        const taskId = $('assignment-edit-id').value;
+        const moved = state.assignments.filter((item) => item.taskId === taskId);
+        state.assignments = state.assignments.filter((item) => item.taskId !== taskId);
+        state.archivedAssignments.push(...moved);
+        await save(); $('assignment-edit-dialog').close(); await render();
+        PluginAPI.showSnack?.({ msg: await tr('UI.ASSIGNMENT_ARCHIVED'), type: 'SUCCESS' });
+      };
+      $('assignment-edit-remove').onclick = async () => {
+        const taskId = $('assignment-edit-id').value;
+        $('assignment-edit-dialog').close();
+        await unlinkAssignment(taskId);
+      };
       $('assignments-view').onclick = async (event) => {
         const button = event.target.closest('[data-assignment-action]');
         if (!button) {
@@ -1308,7 +1294,7 @@
         const row = event.target.closest('.assignment-row[data-task-id]');
         if (!row || row.dataset.archived) return;
         event.preventDefault();
-        unlinkAssignment(row.dataset.taskId).catch((error) => console.error(error));
+        openAssignmentEdit(row.dataset.taskId);
       });
       $('assignments-view').addEventListener('touchstart', (event) => {
         const row = event.target.closest('.assignment-row[data-task-id]');
@@ -1317,7 +1303,7 @@
       }, { passive: true });
       $('assignments-view').addEventListener('touchend', (event) => {
         if (assignmentTouchRow && assignmentTouchX !== null && event.changedTouches[0].clientX - assignmentTouchX < -50) {
-          unlinkAssignment(assignmentTouchRow.dataset.taskId).catch((error) => console.error(error));
+          openAssignmentEdit(assignmentTouchRow.dataset.taskId);
         }
         assignmentTouchRow = null; assignmentTouchX = null;
       });
