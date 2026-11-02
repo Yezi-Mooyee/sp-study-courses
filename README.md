@@ -41,12 +41,16 @@ Current version `2.8.0` adds timed class tasks, a rolling two-week sync window, 
 - Includes a reusable CSV import template
 
 #### Assignments
-- Create assignment tasks directly in a selected Super Productivity project
-- Keep course-related work connected with your normal task workflow
+- Create assignment tasks from a course card or from the Assignments view
+- See every created assignment in one list with its course, deadline, and state
+- Edit the title, deadline (date and optional time, or pick a future class), or estimate; remove it from the plugin list without deleting the SP task
+- New assignments are planned for today and go to `作业[Course]` by default; both the plan-today behaviour and the project name are configurable
 
 #### Synced class tasks
 - Each timetable entry becomes its own task, scheduled with a real time so it lands on the schedule timeline and can carry a reminder
 - Sync keeps a rolling window of the current teaching week plus the next one; a timer tops it up while the plugin page is open
+- Classes that have already ended are left out of the window, so opening the plugin later does not create history; an optional setting also skips classes that have already started
+- The auto-sync panel shows whether the timer is on and when the last sync ran; pause/resume it or sync manually at any time
 - Rescheduling and cancellation are respected: a cancelled week produces no task, a moved class produces it at the new time and place
 - Repeated syncs are idempotent — course id plus date identifies a task, so nothing duplicates
 - Tasks go to their own project (name and suffix configurable, `课程[Course]` by default) instead of the Inbox
@@ -192,13 +196,17 @@ Package the generated `dist/index.html`, not the readable source at the reposito
 - 提供课程导入模板
 
 #### 课程作业
-- 可将课程作业创建为 Super Productivity 任务
+- 可从课程卡片或「作业」视图创建作业
 - 可选择作业所属的 SP 项目
-- 将课程管理与日常任务管理结合
+- 在「作业」视图集中查看作业所属课程、截止日期与完成状态
+- 可修改标题、截止日期（可带时刻，也可直接选之后某节课）与预计耗时，或从插件列表移除（不删除 SP 任务）
+- 新作业默认加入今天、归入 `作业[Course]`；是否加入今天和项目名都可配置
 
 #### 同步的课程任务
 - 每一条课表记录生成一条独立任务，带真实时间，因此进入日程时间轴、也能设提醒
 - 同步维护「当前教学周 + 下一周」的滚动窗口，插件页面打开时定时补齐下一周
+- 已经下课的时段不会被补建，避免打开插件时把历史课程写进日程；设置里可选择连已开始的课也跳过
+- 顶部同步面板显示自动同步开关与上次同步时间，可暂停/恢复或立即同步
 - 尊重调课与停课：停课那一周不生成任务，调课按新时间地点生成
 - 重复同步不会增生：课程 id + 日期 才是任务身份
 - 任务进入独立项目（名称与后缀可配置，默认 `课程[Course]`），不再堆在收件箱

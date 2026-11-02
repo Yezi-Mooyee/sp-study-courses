@@ -198,10 +198,14 @@ assert.equal(payload.title, '[A] A', 'the title does not repeat the start time')
 assert.match(payload.notes, /Occurrence: \d{4}-\d{2}-\d{2}/, 'the notes carry the occurrence date');
 // The plugin cannot create an SP repeat configuration, so the window materialises
 // the current teaching week plus the next one.
-assert.equal(evaluate('syncWindowWeeks().length'), 2, 'two teaching weeks are materialised');
+// Pin the clock before Monday's 09:00 class so both occurrences in the window are
+// still ahead; otherwise this test changes meaning depending on the day it runs.
+const syncNow = new Date('2026-10-26T07:00:00');
+context.syncNow = syncNow;
+assert.equal(evaluate('syncWindowWeeks(syncNow).length'), 2, 'two teaching weeks are materialised');
 mockTasks.length = 0;
 const beforeSync = addTaskCount;
-assert.equal(await evaluate('syncCourses([state.courses[0]])'), true);
+assert.equal(await evaluate('syncCourses([state.courses[0]], syncNow)'), true);
 assert.equal(addTaskCount - beforeSync, 2, 'one task per class in the window');
 const created = mockTasks.filter((task) => String(task.notes).includes('Course ID: a'));
 assert.equal(created.length, 2, 'both occurrences are linked to the course');
@@ -210,7 +214,7 @@ assert.equal(Math.round((created[1].dueWithTime - created[0].dueWithTime) / 8640
 // Repeating the sync must not add copies: course id plus occurrence date is the
 // identity the index looks up, because SP itself never dedupes.
 const beforeRepeat = addTaskCount;
-await evaluate('syncCourses([state.courses[0]])');
+await evaluate('syncCourses([state.courses[0]], syncNow)');
 assert.equal(addTaskCount, beforeRepeat, 'a second sync reuses the existing tasks');
 assert.deepEqual(Array.from(addedTask.tagIds), ['tag-one', 'course-tag']);
 assert.equal(tagCreates, 1, 'existing category tag is reused');
@@ -223,13 +227,32 @@ assert.equal(projectCreates, 1, 'the project is created once');
 assert.ok(created.every((task) => task.projectId === 'p-1'), 'course tasks point at the course project');
 assert.equal(mockProjects[0].title, '课程[Course]');
 // A second sync must reuse it, not create another one.
-await evaluate('syncCourses([state.courses[0]])');
+await evaluate('syncCourses([state.courses[0]], syncNow)');
 assert.equal(projectCreates, 1, 'a repeated sync reuses the existing project');
-// An update that fails must not spawn a duplicate either.
+// A class that has already ended is not materialised; the next week still is.
+mockTasks.length = 0;
+const beforePast = addTaskCount;
+context.pastNow = new Date('2026-10-26T12:00:00');
+await evaluate('syncCourses([state.courses[0]], pastNow)');
+assert.equal(addTaskCount - beforePast, 1, 'the finished class is skipped');
+assert.equal(mockTasks.length, 1, 'only the next occurrence is created');
+assert.match(String(mockTasks[0].notes), /Occurrence: 2026-11-02/, 'the remaining task is next week');
+// The optional stricter mode also drops a class that is currently in progress.
+mockTasks.length = 0;
+evaluate('settings.skipOngoing = true');
+const beforeOngoing = addTaskCount;
+context.ongoingNow = new Date('2026-10-26T09:30:00');
+await evaluate('syncCourses([state.courses[0]], ongoingNow)');
+assert.equal(addTaskCount - beforeOngoing, 1, 'the in-progress class is skipped in the stricter mode');
+assert.match(String(mockTasks[0].notes), /Occurrence: 2026-11-02/, 'only next week remains');
+evaluate('settings.skipOngoing = false');
+// An update that fails must not spawn a duplicate either. Refill the window
+// first: the past-sync check above deliberately left only next week's task.
+await evaluate('syncCourses([state.courses[0]], syncNow)');
 const realUpdateTask = context.PluginAPI.updateTask;
 evaluate('PluginAPI.updateTask = async () => { throw new Error("task gone"); }');
 const beforeFailure = addTaskCount;
-await evaluate('syncCourses([state.courses[0]])');
+await evaluate('syncCourses([state.courses[0]], syncNow)');
 assert.equal(addTaskCount, beforeFailure, 'a failing update does not create a second task');
 context.PluginAPI.updateTask = realUpdateTask;
 evaluate('tags = []; PluginAPI.getAllTags = undefined; PluginAPI.addTag = undefined');
@@ -331,9 +354,103 @@ assert.equal(saved.weekday, 1, 'the first selected day stays readable to older p
 evaluate("state.courses = [{ id:'c1', name:'Calc', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[] }, { id:'c2', name:'Calc', weekday:3, startTime:'10:00', endTime:'11:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[] }]");
 mockTasks.length = 0;
 const beforePerEntry = addTaskCount;
-await evaluate('syncCourses(state.courses)');
+await evaluate('syncCourses(state.courses, syncNow)');
 assert.equal(addTaskCount - beforePerEntry, 4, 'each entry materialises its own classes in the window');
 const entryIds = mockTasks.map((task) => String(task.notes).match(/Course ID: (\S+)/)?.[1]);
 assert.deepEqual(Array.from(new Set(entryIds)).sort(), ['c1', 'c2'], 'the entries keep separate links');
 assert.ok(!String(addedTask.notes).includes('Sections:'), 'no section list is stuffed into the notes');
+// The assignment form's due date is SP's deadline, not its planned day. addTask
+// cannot carry a deadline field, so the form has to apply it with a follow-up
+// updateTask call and must leave dueDay empty.
+evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5', projectId:'p-1', taskPrefix:'[Paper]' }]; state.assignments = []");
+const beforeAssignment = addTaskCount;
+element('assignment-course').value = 'hw';
+element('assignment-title').value = 'Essay';
+element('assignment-deadline').value = '2026-11-02T00:00';
+element('assignment-estimate').value = '90';
+await evaluate("$('assignment-form').onsubmit({ preventDefault() {} })");
+assert.equal(addTaskCount - beforeAssignment, 1, 'one SP task per assignment');
+const assignmentTask = mockTasks.find((task) => task.title === '[Paper] Essay');
+assert.ok(assignmentTask, 'the assignment task keeps the course prefix');
+assert.equal(assignmentTask.dueDay, evaluate('localDate(new Date())'), 'new assignments are planned today by default');
+assert.equal(assignmentTask.deadlineDay, '2026-11-02', "the deadline lands in SP's deadline field");
+assert.equal(assignmentTask.timeEstimate, 90 * 60000, 'the estimate is carried over');
+assert.ok(updateCalls.some((call) => call.id === assignmentTask.id && call.deadlineDay === '2026-11-02'), 'the deadline is applied with updateTask');
+assert.equal(evaluate(`state.assignments.find((entry) => entry.taskId === '${assignmentTask.id}')?.courseId`), 'hw', 'the assignment stays linked to its course');
+// A deadline may carry a time, in which case SP needs the timestamp form.
+const timedDeadline = evaluate("assignmentDeadlineFields('2026-11-03T14:30')");
+assert.equal(timedDeadline.deadlineDay, null, 'a timed deadline is not stored as a day-only field');
+assert.equal(new Date(timedDeadline.deadlineWithTime).getHours(), 14, 'the deadline keeps its hour');
+assert.equal(new Date(timedDeadline.deadlineWithTime).getMinutes(), 30, 'the deadline keeps its minute');
+element('assignment-course').value = 'hw';
+element('assignment-title').value = 'Timed essay';
+element('assignment-deadline').value = '2026-11-03T14:30';
+element('assignment-estimate').value = '30';
+await evaluate("$('assignment-form').onsubmit({ preventDefault() {} })");
+const timedTask = mockTasks.find((task) => task.title === '[Paper] Timed essay');
+assert.ok(timedTask, 'a timed assignment is created');
+assert.equal(timedTask.deadlineDay, null, 'the timed assignment has no day-only deadline');
+assert.equal(timedTask.dueDay, evaluate('localDate(new Date())'), 'the timed assignment is still planned today');
+assert.equal(new Date(timedTask.deadlineWithTime).getHours(), 14, 'the created assignment keeps the chosen hour');
+// The Assignments view can start the same dialog; the course picker is populated
+// from the course groups instead of a hidden group id.
+await evaluate("openAssignment('paper')");
+assert.equal(element('assignment-course').value, 'paper', 'the course picker selects the requested course');
+assert.ok(element('assignment-course').innerHTML.includes('Paper'), 'the picker lists course names');
+assert.ok((element('assignment-class').innerHTML.match(/<option/g) || []).length > 1, 'the class picker lists future classes');
+assert.ok(element('assignment-class').innerHTML.includes('Period'), 'the class picker labels periods');
+assert.ok(element('assignment-class').innerHTML.includes('Week'), 'the class picker labels teaching weeks');
+assert.ok(element('assignment-class').innerHTML.includes('Monday'), 'the class picker labels weekdays');
+const nextClass = evaluate("upcomingCourseOccurrences(sortedCourseGroups()[0].representative)[0].start.getTime()");
+const nextClassValue = evaluate(`datetimeLocalValue(new Date(${nextClass}))`);
+element('assignment-class').value = nextClassValue;
+evaluate("$('assignment-class').onchange()");
+assert.equal(element('assignment-deadline').value, nextClassValue, 'picking a class fills the unified deadline input');
+// The assignments view joins the saved links with the live SP task, so a task
+// deleted in SP is still visible and can be removed from the plugin list.
+evaluate("activeView = 'assignments'");
+await evaluate('render()');
+const assignmentsHtml = element('assignments-view').innerHTML;
+assert.ok(assignmentsHtml.includes('[Paper] Essay'), 'the view lists the created assignment');
+assert.ok(assignmentsHtml.includes('2026-11-02'), 'the view shows the deadline');
+assert.ok(assignmentsHtml.includes('Paper'), 'the view names the course');
+// Editing writes title, deadline and estimate back through updateTask.
+evaluate(`openAssignmentEdit('${assignmentTask.id}')`);
+assert.equal(element('assignment-edit-title').value, '[Paper] Essay');
+assert.equal(element('assignment-edit-deadline').value, '2026-11-02T00:00');
+element('assignment-edit-title').value = '[Paper] Essay v2';
+element('assignment-edit-deadline').value = '2026-11-09T00:00';
+element('assignment-edit-estimate').value = '45';
+await evaluate("$('assignment-edit-form').onsubmit({ preventDefault() {} })");
+const editedTask = mockTasks.find((task) => task.id === assignmentTask.id);
+assert.equal(editedTask.title, '[Paper] Essay v2', 'the title is updated');
+assert.equal(editedTask.deadlineDay, '2026-11-09', 'the deadline is updated');
+assert.equal(editedTask.timeEstimate, 45 * 60000, 'the estimate is updated');
+// Removing an assignment only drops the plugin link; the SP task stays.
+context.assignmentAction = { dataset: { assignmentAction: 'unlink', taskId: assignmentTask.id } };
+context.assignmentEvent = { target: { closest: () => context.assignmentAction } };
+await evaluate("$('assignments-view').onclick(assignmentEvent)");
+assert.equal(evaluate(`state.assignments.some((entry) => entry.taskId === '${assignmentTask.id}')`), false, 'the link is removed');
+assert.ok(mockTasks.some((task) => task.id === assignmentTask.id), 'the SP task is not deleted');
+// Auto sync: paused means no work, resumed means missing future classes are filled.
+evaluate("state.courses = [{ id:'auto', name:'Auto', weekday:1, startTime:'09:00', endTime:'10:00', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]; state.assignments = []; settings.autoSync = false;");
+mockTasks.length = 0;
+const beforeAuto = addTaskCount;
+await evaluate('autoSyncTick(syncNow)');
+assert.equal(addTaskCount, beforeAuto, 'paused auto sync does nothing');
+evaluate('settings.autoSync = true');
+await evaluate('autoSyncTick(syncNow)');
+assert.ok(addTaskCount > beforeAuto, 'auto sync fills the missing window');
+assert.equal(evaluate('settings.lastSyncAt'), syncNow.getTime(), 'a sync records its timestamp');
+await evaluate('renderSyncStatus()');
+assert.equal(element('sync-auto-badge').textContent, 'Auto sync on', 'the status names the on state');
+assert.ok(element('sync-last').textContent.startsWith('Last sync (auto):'), 'the status labels the last sync as automatic');
+await evaluate('syncCourses(state.courses, syncNow)');
+await evaluate('renderSyncStatus()');
+assert.ok(element('sync-last').textContent.startsWith('Last sync (manual):'), 'the status labels the last sync as manual');
+await evaluate("$('auto-sync-toggle').onclick()");
+assert.equal(evaluate('settings.autoSync'), false, 'the toggle pauses auto sync');
+assert.equal(element('sync-auto-badge').textContent, 'Auto sync off', 'the status follows the toggle');
+await evaluate("$('auto-sync-toggle').onclick()");
+assert.equal(evaluate('settings.autoSync'), true, 'the toggle resumes auto sync');
 console.log('parser, preview, conflicts, exceptions, ICS, synced persistence smoke passed');
