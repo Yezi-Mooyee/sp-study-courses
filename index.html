@@ -1007,9 +1007,11 @@
           }
           const link = links[0];
           const course = state.courses.find((entry) => links.some((item) => item.courseId === entry.id));
-          if (!link.title || !course || typeof PluginAPI.addTask !== 'function') continue;
+          if (!course || typeof PluginAPI.addTask !== 'function') continue;
+          const title = link.title || `${course.taskPrefix || `[${course.name}]`} ${await tr('UI.EVENT_ASSIGNMENT')}`.trim();
+          if (!link.title) links.forEach((item) => { item.title = title; });
           const meta = `Course: ${course.name}\nCourse IDs: ${links.map((item) => item.courseId).join(', ')}`;
-          const id = await PluginAPI.addTask({ title: link.title, projectId: await assignmentProjectId(), tagIds: await courseTaskTagIds(course, '作业'), notes: assignmentNotes(link.description, meta), dueDay: null, timeEstimate: link.timeEstimate || 0 });
+          const id = await PluginAPI.addTask({ title, projectId: await assignmentProjectId(), tagIds: await courseTaskTagIds(course, '作业'), notes: assignmentNotes(link.description, meta), dueDay: null, timeEstimate: link.timeEstimate || 0 });
           const updates = assignmentDeadlineFields(link.deadline);
           if (settings.assignmentToday !== false) updates.dueDay = localDate(new Date());
           if (Object.keys(updates).length) await PluginAPI.updateTask(id, updates);

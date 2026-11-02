@@ -482,6 +482,13 @@ assert.ok(legacyHtml.includes('[Paper] Legacy'), 'an old link adopts the task ti
 assert.ok(legacyHtml.includes('2026-11-07'), 'an old link adopts the task deadline');
 await evaluate('syncAssignments()');
 assert.equal(evaluate("state.assignments[0].title"), '[Paper] Legacy', 'the migrated title is stored on the link');
+// A record without a stored title still rebuilds a task with the course prefix.
+evaluate("state.assignments = [{ taskId:'gone-no-title', courseId:'hw', deadline:'2026-11-09T00:00' }]; spTasks = [];");
+const beforeNoTitle = addTaskCount;
+await evaluate('syncAssignments()');
+assert.equal(addTaskCount - beforeNoTitle, 1, 'sync rebuilds a task even without a stored title');
+const rebuiltNoTitle = mockTasks.find((task) => String(task.title).startsWith('[Paper]') && task.deadlineDay === '2026-11-09');
+assert.ok(rebuiltNoTitle, 'the rebuilt task uses the course prefix and keeps the deadline');
 // A missing SP task must not remove the assignment itself or its deadline.
 evaluate("state.assignments = [{ taskId:'gone-task', courseId:'hw', title:'[Paper] Ghost', description:'', deadline:'2026-11-05T00:00' }]; spTasks = []; activeView = 'assignments';");
 await evaluate('render()');
