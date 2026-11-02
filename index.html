@@ -43,8 +43,6 @@
       .timeline-time-label { color: var(--text-color-muted); font-size: .72rem; line-height: 1.1; white-space: nowrap; }
       .timeline-axis { min-width: 42px; padding-top: 31px; }
       .timeline-shared .timeline-card .class-time { display: none; }
-      .display-toggle { margin-left: auto; }
-      .week-jump { width: 64px; min-width: 64px; }
       .view-tabs { display: flex; gap: 4px; margin: var(--s2) 0; padding: 4px; border: 1px solid var(--divider-color); border-radius: 8px; width: fit-content; }
       .view-tab.active { color: var(--text-color-most-intense); background: var(--plugin-accent, var(--c-accent)); border-color: transparent; }
       .view-panel[hidden] { display: none; }
@@ -70,7 +68,6 @@
       .sync-copy { display: flex; align-items: center; gap: var(--s); flex-wrap: wrap; }
       .assignment-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); padding: var(--s2); border: 1px solid var(--divider-color); border-radius: 6px; margin-bottom: var(--s); }
       .assignment-main { min-width: 0; overflow-wrap: anywhere; }
-      .assignment-meta { font-size: .85rem; }
       .assignment-actions { display: flex; gap: var(--s); flex-wrap: wrap; justify-content: flex-end; }
       #course-tag-choices label { display: inline-flex; align-items: center; gap: 6px; } #course-tag-choices input { width: auto; min-height: 20px; }
       .mobile-only, .bottom-nav { display: none; }
@@ -110,7 +107,7 @@
   </head>
   <body>
     <main class="page">
-      <div class="toolbar"><h1 data-i18n="UI.TITLE">Courses & Timetable</h1><div class="actions"><button id="import" class="plain" data-i18n="UI.IMPORT">Import</button><button id="export" class="plain" data-i18n="UI.EXPORT">Export</button><button id="sync-all" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="add" class="primary" data-i18n="UI.ADD_COURSE">Add course</button><button id="help" class="plain" data-i18n="UI.HELP">Help</button><button id="settings" class="plain" data-i18n="UI.SETTINGS">Settings</button><button id="mobile-more" class="plain mobile-only" data-i18n-aria-label="UI.MORE" aria-label="More">⋮</button></div></div>
+      <div class="toolbar"><h1 data-i18n="UI.TITLE">Courses & Timetable</h1><div class="actions"><button id="import" class="plain" data-i18n="UI.IMPORT">Import</button><button id="export" class="plain" data-i18n="UI.EXPORT">Export</button><button id="sync-all" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="add" class="primary" data-i18n="UI.ADD_COURSE">Add course</button><button id="settings" class="plain" data-i18n="UI.SETTINGS">Settings</button><button id="mobile-more" class="plain mobile-only" data-i18n-aria-label="UI.MORE" aria-label="More">⋮</button></div></div>
       <input id="import-file" class="hidden-input" type="file" accept=".csv,.html,.htm,.xlsx,.docx,text/csv,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
       <section class="panel semester-switcher">
         <label><span data-i18n="UI.CURRENT_SEMESTER">Current semester</span><select id="semester-select"></select></label>
@@ -131,7 +128,7 @@
       </form></dialog>
       <nav class="view-tabs" data-i18n-aria-label="UI.WORKSPACE_VIEWS" aria-label="Workspace views"><button class="plain view-tab active" data-view="timetable" data-i18n="UI.VIEW_TIMETABLE">Timetable</button><button class="plain view-tab" data-view="assignments" data-i18n="UI.VIEW_ASSIGNMENTS">Assignments</button><button class="plain view-tab" data-view="courses" data-i18n="UI.COURSES">Courses</button></nav>
       <section id="view-timetable" class="view-panel">
-        <div class="week-nav"><button id="prev" class="plain" data-i18n="UI.PREVIOUS">Previous</button><strong id="week-label"></strong><input id="week-jump" class="week-jump" type="number" min="1" step="1" data-i18n-aria-label="UI.WEEK" aria-label="Week" /><button id="next" class="plain" data-i18n="UI.NEXT">Next</button><select id="display-mode" class="display-toggle" data-i18n-aria-label="UI.DISPLAY_MODE" aria-label="Display mode"><option value="timeline" data-i18n="UI.TIMELINE">Timeline</option><option value="list" data-i18n="UI.LIST">Compact list</option></select></div>
+        <div class="week-nav"><button id="prev" class="plain" data-i18n="UI.PREVIOUS">Previous</button><strong id="week-label"></strong><input id="week-jump" style="width:64px" type="number" min="1" step="1" data-i18n-aria-label="UI.WEEK" aria-label="Week" /><button id="next" class="plain" data-i18n="UI.NEXT">Next</button><select id="display-mode" class="display-toggle" data-i18n-aria-label="UI.DISPLAY_MODE" aria-label="Display mode"><option value="timeline" data-i18n="UI.TIMELINE">Timeline</option><option value="list" data-i18n="UI.LIST">Compact list</option></select></div>
          <section class="panel status" aria-live="polite"><div id="current-status" class="status-main"></div><div id="next-status" class="muted"></div></section>
          <section id="week-stats" class="stats" data-i18n-aria-label="UI.WEEK_STATS" aria-label="Week statistics"></section>
         <section id="timetable" class="week-grid"></section>
@@ -236,11 +233,6 @@
       </form>
     </dialog>
 
-    <dialog id="help-dialog"><form method="dialog">
-      <h2 data-i18n="UI.HELP_TITLE">Help</h2>
-      <div id="help-copy" class="help-copy"></div>
-      <button class="primary" data-i18n="UI.CLOSE">Close</button>
-    </form></dialog>
     <dialog id="import-dialog"><form method="dialog">
       <h2 data-i18n="UI.IMPORT">Import</h2>
       <div class="actions"><button id="paste-import" type="button" class="plain" data-i18n="UI.PASTE_IMPORT">Paste web timetable</button><button type="button" class="plain" data-import-accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">XLSX</button><button type="button" class="plain" data-import-accept=".csv,text/csv,text/tab-separated-values">CSV / TSV</button><button type="button" class="plain" data-import-accept=".html,.htm,text/html">HTML</button><button type="button" class="plain" data-import-accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">DOCX</button><button class="plain" data-i18n="UI.CANCEL">Cancel</button></div>
@@ -254,7 +246,7 @@
       <h2 data-i18n="UI.EXPORT">Export</h2>
       <div class="actions"><button id="export-ics" type="button" class="plain">ICS</button><button id="export-csv" type="button" class="plain">CSV</button><button id="export-json" type="button" class="plain" data-i18n="UI.EXPORT_JSON">JSON backup</button><button class="plain" data-i18n="UI.CANCEL">Cancel</button></div>
     </form></dialog>
-    <dialog id="mobile-more-dialog"><form method="dialog"><h2 data-i18n="UI.MORE">More</h2><div class="actions"><button id="mobile-export" type="button" class="plain" data-i18n="UI.EXPORT">Export</button><button id="mobile-sync" type="button" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="mobile-help" type="button" class="plain" data-i18n="UI.HELP">Help</button><button id="mobile-settings" type="button" class="plain" data-i18n="UI.SETTINGS">Settings</button><button class="plain" data-i18n="UI.CANCEL">Cancel</button></div></form></dialog>
+    <dialog id="mobile-more-dialog"><form method="dialog"><h2 data-i18n="UI.MORE">More</h2><div class="actions"><button id="mobile-export" type="button" class="plain" data-i18n="UI.EXPORT">Export</button><button id="mobile-sync" type="button" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="mobile-settings" type="button" class="plain" data-i18n="UI.SETTINGS">Settings</button><button class="plain" data-i18n="UI.CANCEL">Cancel</button></div></form></dialog>
     <dialog id="note-link-dialog"><form method="dialog"><h2 data-i18n="UI.OPEN_NOTES">Open course notes</h2><input id="note-link-value" readonly /><div class="actions"><a id="note-link-open" class="plain" target="_blank" rel="noopener" data-i18n="UI.OPEN_NOTES">Open course notes</a><button id="note-link-copy" type="button" class="plain" data-i18n="UI.COPY_LINK">Copy link</button><button class="plain" data-i18n="UI.CLOSE">Close</button></div></form></dialog>
     <dialog id="export-copy-dialog"><form method="dialog"><h2 data-i18n="UI.EXPORT">Export</h2><p data-i18n="UI.EXPORT_FALLBACK">If the download did not start, copy the file contents below.</p><textarea id="export-copy-data" rows="12" readonly></textarea><div class="actions"><button id="export-copy-button" type="button" class="plain" data-i18n="UI.COPY_EXPORT">Copy contents</button><button class="plain" data-i18n="UI.CLOSE">Close</button></div></form></dialog>
 
@@ -285,7 +277,7 @@
       // Translations live in i18n/*.json and are resolved by the host. The strings
       // only a synchronous render path needs are cached once at startup; everything
       // else calls PluginAPI.translate directly.
-      const MESSAGE_KEYS = ['HELP.HTML', 'UI.WEEK', 'UI.WEEK_THIS', 'UI.EARLY_STUDY', 'UI.EVENING_STUDY', 'UI.PERIOD_RANGE', 'UI.WEEK_NEXT', 'UI.WEEK_AFTER_NEXT', 'UI.WEEK_LATER', 'UI.PERIOD', 'DAY.1', 'DAY.2', 'DAY.3', 'DAY.4', 'DAY.5', 'DAY.6', 'DAY.7', 'UI.NONE', 'UI.VALID', 'UI.INVALID', 'UI.DUPLICATE', 'UI.CONFLICT', 'UI.CORRECTED', 'UI.PREVIEW_SUMMARY', 'UI.EVENT_ASSIGNMENT', 'UI.EVENT_EXAM', 'UI.EVENT_QUIZ', 'UI.EVENT_REPORT', 'UI.EVENT_PRESENTATION', 'UI.EVENT_CUSTOM'];
+      const MESSAGE_KEYS = ['UI.WEEK', 'UI.WEEK_THIS', 'UI.EARLY_STUDY', 'UI.EVENING_STUDY', 'UI.PERIOD_RANGE', 'UI.WEEK_NEXT', 'UI.WEEK_AFTER_NEXT', 'UI.WEEK_LATER', 'UI.PERIOD', 'DAY.1', 'DAY.2', 'DAY.3', 'DAY.4', 'DAY.5', 'DAY.6', 'DAY.7', 'UI.NONE', 'UI.VALID', 'UI.INVALID', 'UI.DUPLICATE', 'UI.CONFLICT', 'UI.CORRECTED', 'UI.PREVIEW_SUMMARY', 'UI.EVENT_ASSIGNMENT', 'UI.EVENT_EXAM', 'UI.EVENT_QUIZ', 'UI.EVENT_REPORT', 'UI.EVENT_PRESENTATION', 'UI.EVENT_CUSTOM'];
       let messages = {};
       const interpolate = (text, params = {}) => String(text).replace(/\{\{(\w+)\}\}/g, (match, key) => key in params ? String(params[key]) : match);
       const localText = (key, params) => interpolate(messages[key] ?? key, params);
@@ -464,11 +456,25 @@
         }
         return changed;
       }
+      function migrateAssignmentLink(link) {
+        if (link.title) return;
+        const task = spTasks.find((item) => item.id === link.taskId);
+        if (!task) return;
+        link.title = task.title;
+        link.description = assignmentDescriptionFromNotes(task.notes);
+        link.timeEstimate = task.timeEstimate || 0;
+        link.deadline = task.deadlineWithTime ? datetimeLocalValue(new Date(task.deadlineWithTime)) : task.deadlineDay ? `${task.deadlineDay}T00:00` : null;
+      }
       function assignmentRows(links = state.assignments) {
         const grouped = new Map();
         for (const item of links) {
           if (!item?.taskId) continue;
-          const entry = grouped.get(item.taskId) || { taskId: item.taskId, courseIds: [] };
+          migrateAssignmentLink(item);
+          const entry = grouped.get(item.taskId) || { taskId: item.taskId, courseIds: [], title: '', description: '', deadline: null, timeEstimate: 0 };
+          if (!entry.title && item.title) entry.title = item.title;
+          if (!entry.description && item.description) entry.description = item.description;
+          if (!entry.deadline && item.deadline) entry.deadline = item.deadline;
+          if (!entry.timeEstimate && item.timeEstimate) entry.timeEstimate = item.timeEstimate;
           if (item.courseId && !entry.courseIds.includes(item.courseId)) entry.courseIds.push(item.courseId);
           grouped.set(item.taskId, entry);
         }
@@ -480,19 +486,18 @@
       }
       async function assignmentRowHtml(row, archived = false) {
         const task = row.task;
-        const overdue = assignmentOverdue(task);
+        const overdue = assignmentOverdue(row);
         const badges = [];
         if (!task) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_MISSING'))}</span>`);
         else if (overdue) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_OVERDUE'))}</span>`);
-        const metaText = [row.course?.name || '', assignmentDeadlineText(task) || await tr('UI.ASSIGNMENT_NO_DEADLINE')].filter(Boolean).map(esc).join(' · ');
+        const metaText = [row.course?.name || '', assignmentDeadlineText(row) || await tr('UI.ASSIGNMENT_NO_DEADLINE')].filter(Boolean).map(esc).join(' · ');
         const badgeHtml = badges.join(' ');
         const actions = archived
           ? `<button class="plain" type="button" data-assignment-action="restore" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.RESTORE'))}</button><button class="plain" type="button" data-assignment-action="remove-archived" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.REMOVE_ARCHIVED'))}</button>`
           : task
             ? `<button class="plain" type="button" data-assignment-action="edit" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.EDIT'))}</button>`
             : '';
-        const unlink = '';
-        return `<article class="assignment-row" data-task-id="${esc(row.taskId)}"${archived ? ' data-archived="true"' : ''}><div class="assignment-main"><strong>${esc(task?.title || await tr('UI.ASSIGNMENT_MISSING'))}</strong><div class="assignment-meta muted">${metaText}${badgeHtml ? ` · ${badgeHtml}` : ''}</div></div><div class="assignment-actions">${actions}${unlink}</div></article>`;
+        return `<article class="assignment-row" data-task-id="${esc(row.taskId)}"${archived ? ' data-archived="true"' : ''}><div class="assignment-main"><strong>${esc(row.title || task?.title || await tr('UI.ASSIGNMENT_TITLE'))}</strong><div class="assignment-meta muted">${metaText}${badgeHtml ? ` · ${badgeHtml}` : ''}</div></div><div class="assignment-actions">${actions}</div></article>`;
       }
       async function unlinkAssignment(taskId) {
         if (!confirm(await tr('UI.ASSIGNMENT_UNLINK_CONFIRM'))) return;
@@ -508,8 +513,8 @@
         const open = rows.filter((row) => !row.task?.isDone);
         const done = rows.filter((row) => row.task?.isDone);
         const archived = assignmentRows(state.archivedAssignments);
-        const due = (row) => assignmentDeadline(row.task)?.getTime() ?? Infinity;
-        const sortRows = (list) => list.sort((a, b) => due(a) - due(b) || String(a.task?.title || '').localeCompare(String(b.task?.title || '')));
+        const due = (row) => assignmentDeadline(row)?.getTime() ?? Infinity;
+        const sortRows = (list) => list.sort((a, b) => due(a) - due(b) || String(a.title || a.task?.title || '').localeCompare(String(b.title || b.task?.title || '')));
         sortRows(open); sortRows(done); sortRows(archived);
         const add = state.courses.length ? `<button class="plain" type="button" id="assignment-add">${esc(await tr('UI.ADD_ASSIGNMENT'))}</button>` : '';
         let html = `<div class="course-list-head"><h2>${esc(await tr('UI.ASSIGNMENTS'))} <span class="badge">${rows.length}</span></h2>${add}</div>`;
@@ -527,19 +532,26 @@
         }
         $('assignments-view').innerHTML = html;
       }
-      function assignmentDeadline(task) {
+      function assignmentDeadline(row) {
+        const value = row?.deadline;
+        if (value) return new Date(value.includes('T') ? value : `${value}T00:00:00`);
+        const task = row?.task;
         if (!task) return null;
-        if (task.deadlineWithTime) return new Date(task.deadlineWithTime);
-        if (task.deadlineDay) return new Date(`${task.deadlineDay}T00:00:00`);
-        return null;
+        return task.deadlineWithTime ? new Date(task.deadlineWithTime) : task.deadlineDay ? new Date(`${task.deadlineDay}T00:00:00`) : null;
       }
-      function assignmentDeadlineText(task) {
-        const deadline = assignmentDeadline(task);
-        if (!deadline) return '';
-        return task?.deadlineWithTime ? deadline.toLocaleString() : localDate(deadline);
+      function assignmentDeadlineText(row) {
+        const value = row?.deadline;
+        if (value) return value.endsWith('T00:00') ? value.slice(0, 10) : new Date(value).toLocaleString();
+        const task = row?.task;
+        if (!task) return '';
+        return task.deadlineWithTime ? new Date(task.deadlineWithTime).toLocaleString() : task.deadlineDay || '';
       }
-      function assignmentOverdue(task) {
-        if (!task || task.isDone) return false;
+      function assignmentOverdue(row) {
+        if (row?.task?.isDone) return false;
+        const value = row?.deadline;
+        if (value) return (value.endsWith('T00:00') ? value.slice(0, 10) < localDate(new Date()) : new Date(value).getTime() < Date.now());
+        const task = row?.task;
+        if (!task) return false;
         if (task.deadlineDay) return task.deadlineDay < localDate(new Date());
         return !!task.deadlineWithTime && task.deadlineWithTime < Date.now();
       }
@@ -638,10 +650,6 @@
         $('weekday').innerHTML = (await Promise.all([1,2,3,4,5,6,7].map(async (day) => `<option value="${day}">${esc(await tr(`DAY.${day}`))}</option>`))).join('');
         $('pattern').innerHTML = (await Promise.all(['every','odd','even','custom'].map(async (pattern) => `<option value="${pattern}">${esc(await tr(`UI.${pattern.toUpperCase()}`))}</option>`))).join('');
         $('project').innerHTML = `<option value="">${esc(await tr('UI.NONE'))}</option>` + projects.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
-        renderHelp();
-      }
-      function renderHelp() {
-        $('help-copy').innerHTML = localText('HELP.HTML');
       }
 
       function timelineLayout(courses) {
@@ -986,6 +994,7 @@
       let isSyncingAll = false;
       async function syncAssignments() {
         recoverAssignmentLinks();
+        state.assignments.forEach(migrateAssignmentLink);
         const groups = new Map();
         for (const link of state.assignments) {
           if (!link?.taskId) continue;
@@ -1084,7 +1093,6 @@
       $('mobile-more').onclick = () => $('mobile-more-dialog').showModal();
       $('mobile-export').onclick = () => { $('mobile-more-dialog').close(); $('export-dialog').showModal(); };
       $('mobile-sync').onclick = () => { $('mobile-more-dialog').close(); syncCourses(state.courses); };
-      $('mobile-help').onclick = () => { $('mobile-more-dialog').close(); $('help-dialog').showModal(); };
       $('mobile-settings').onclick = () => { $('mobile-more-dialog').close(); $('settings').click(); };
       $('settings').onclick = async () => {
         $('settings-density').value = settings.density;
@@ -1121,7 +1129,6 @@
       // Fills the input instead of saving on its own, so restoring the default is
       // the same flow as typing it: the change still lands on Save.
       $('settings-project-suffix-reset').onclick = () => { $('settings-project-suffix').value = DEFAULT_PROJECT_SUFFIX; updateProjectPreview(); };
-      $('help').onclick = () => $('help-dialog').showModal();
       $('display-mode').onchange = async () => { displayMode = $('display-mode').value; settings.displayMode = displayMode; await saveSettings(); await render(); };
       $('course-sort').onchange = async () => { settings.courseSort = $('course-sort').value === 'name' ? 'name' : 'time'; await saveSettings(); await renderCourses(); };
       function openCourseById(courseId) {

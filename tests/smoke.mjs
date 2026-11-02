@@ -466,4 +466,30 @@ assert.equal(evaluate('settings.autoSync'), false, 'the toggle pauses auto sync'
 assert.equal(element('sync-auto-badge').textContent, 'Auto sync off', 'the status follows the toggle');
 await evaluate("$('auto-sync-toggle').onclick()");
 assert.equal(evaluate('settings.autoSync'), true, 'the toggle resumes auto sync');
+// A record with stored metadata rebuilds a task that disappeared from SP.
+evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5', taskPrefix:'[Paper]' }]; state.assignments = [{ taskId:'gone-rebuild', courseId:'hw', title:'[Paper] Rebuild', description:'Rebuild me', deadline:'2026-11-06T00:00', timeEstimate:1800000 }]; spTasks = [];");
+const beforeRebuild = addTaskCount;
+await evaluate('syncAssignments()');
+assert.equal(addTaskCount - beforeRebuild, 1, 'sync recreates a missing assignment task');
+const rebuilt = mockTasks.find((task) => task.title === '[Paper] Rebuild');
+assert.ok(rebuilt, 'the rebuilt task keeps its stored title');
+assert.equal(rebuilt.deadlineDay, '2026-11-06', 'the rebuilt task keeps its stored deadline');
+assert.equal(evaluate(`state.assignments[0].taskId === '${rebuilt.id}'`), true, 'the record points at the rebuilt task');
+// A link from an older build gains its title/deadline from the live task once.
+context.legacyTask = { id:'legacy-task', title:'[Paper] Legacy', notes:'Course: Paper\nCourse IDs: hw', deadlineDay:'2026-11-07', timeEstimate:3600000, isDone:false };
+mockTasks.push(context.legacyTask);
+evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]; state.assignments = [{ taskId:'legacy-task', courseId:'hw' }]; spTasks = [legacyTask]; activeView = 'assignments';");
+await evaluate('render()');
+const legacyHtml = element('assignments-view').innerHTML;
+assert.ok(legacyHtml.includes('[Paper] Legacy'), 'an old link adopts the task title');
+assert.ok(legacyHtml.includes('2026-11-07'), 'an old link adopts the task deadline');
+await evaluate('syncAssignments()');
+assert.equal(evaluate("state.assignments[0].title"), '[Paper] Legacy', 'the migrated title is stored on the link');
+// A missing SP task must not remove the assignment itself or its deadline.
+evaluate("state.assignments = [{ taskId:'gone-task', courseId:'hw', title:'[Paper] Ghost', description:'', deadline:'2026-11-05T00:00' }]; spTasks = []; activeView = 'assignments';");
+await evaluate('render()');
+const ghostHtml = element('assignments-view').innerHTML;
+assert.ok(ghostHtml.includes('[Paper] Ghost'), 'the assignment title survives a missing task');
+assert.ok(ghostHtml.includes('2026-11-05'), 'the assignment deadline survives a missing task');
+assert.ok(ghostHtml.includes('Task not found'), 'the row carries a small missing-task hint');
 console.log('parser, preview, conflicts, exceptions, ICS, synced persistence smoke passed');

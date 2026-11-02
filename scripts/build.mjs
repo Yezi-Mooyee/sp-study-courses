@@ -23,8 +23,14 @@ const output = await minify(withMinifiedAssets, {
   removeRedundantAttributes: true,
   useShortDoctype: true,
   removeAttributeQuotes: true,
-  minifyCSS: false,
+  minifyCSS: true,
   minifyJS: false,
+  removeOptionalTags: true,
+  removeTagWhitespace: true,
+  decodeEntities: true,
+  removeEmptyAttributes: true,
+  sortAttributes: true,
+  sortClassName: true,
 });
 const bytes = Buffer.byteLength(output, 'utf8');
 // SP caps index.html at MAX_PLUGIN_MANIFEST_SIZE = 100 * 1024 (plugin.const.ts,
