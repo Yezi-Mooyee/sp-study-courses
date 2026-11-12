@@ -536,4 +536,21 @@ await evaluate("$('assignment-edit-form').onsubmit({ preventDefault() {} })");
 assert.equal(evaluate("state.assignments[0].title"), '[Paper] Ghost fixed', 'a missing task can still be edited');
 assert.equal(evaluate("state.assignments[0].deadline"), '2026-11-08T09:00', 'the edited deadline is stored on the assignment');
 
+// Old buggy builds created several SP tasks for one assignment. They must
+// collapse into one plugin row, using the first completed task's doneOn.
+mockTasks.length = 0;
+mockArchivedTasks.length = 0;
+context.dupDone1 = { id:'dup-1', title:'[Paper] Duplicate', notes:'Course: Paper\nCourse IDs: hw', isDone:true, doneOn: Date.UTC(2026, 10, 1) };
+context.dupDone2 = { id:'dup-2', title:'[Paper] Duplicate', notes:'Course: Paper\nCourse IDs: hw', isDone:true, doneOn: Date.UTC(2026, 10, 3) };
+context.dupOpen = { id:'dup-3', title:'[Paper] Duplicate', notes:'Course: Paper\nCourse IDs: hw', isDone:false };
+mockArchivedTasks.push(context.dupDone1, context.dupDone2);
+mockTasks.push(context.dupOpen);
+evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]; state.assignments = [{ taskId:'dup-1', courseId:'hw' }, { taskId:'dup-2', courseId:'hw' }, { taskId:'dup-3', courseId:'hw' }]; activeView = 'assignments';");
+await evaluate('renderAssignments()');
+const duplicateRows = evaluate('uniqueAssignmentRows(assignmentRows())');
+assert.equal(duplicateRows.length, 1, 'duplicate SP tasks become one plugin assignment');
+assert.equal(duplicateRows[0].taskId, 'dup-1', 'the first completed task is the canonical task');
+assert.equal(duplicateRows[0].completedAt, Date.UTC(2026, 10, 1), 'the first completion time is kept');
+assert.equal((element('assignments-view').innerHTML.match(/class="assignment-row"/g) || []).length, 1, 'the duplicate row is not rendered twice');
+
 console.log('parser, preview, conflicts, exceptions, ICS, synced persistence smoke passed');

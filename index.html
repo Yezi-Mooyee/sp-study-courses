@@ -466,20 +466,39 @@
         return changed;
       }
       function migrateAssignmentLink(link) {
-        if (link.title) return;
         const task = allSpTasks().find((item) => item.id === link.taskId);
+        if (task) {
+          if (task.isDone) link.completedAt = link.completedAt || task.doneOn || Date.now();
+          else link.completedAt = null;
+        }
+        if (link.title) return;
         if (!task) return;
         link.title = task.title;
         link.description = assignmentDescriptionFromNotes(task.notes);
         link.timeEstimate = task.timeEstimate || 0;
         link.deadline = task.deadlineWithTime ? datetimeLocalValue(new Date(task.deadlineWithTime)) : task.deadlineDay ? `${task.deadlineDay}T00:00` : null;
       }
+      // The plugin owns the assignment; an SP task is only its optional mirror.
+      // Old builds could create several SP tasks for one assignment, so rows are
+      // keyed by course ids + the title without its course prefix, not task id.
+      // Keep the first completed task; extra tasks stay in SP but are not copied
+      // into another plugin assignment.
+      function uniqueAssignmentRows(rows) {
+        const best = new Map();
+        for (const row of rows) {
+          const key = `${[...(row.courseIds || [])].sort().join(',')}|${String(row.title || row.task?.title || '').replace(/^\[[^\]]+\]\s*/, '').trim().toLowerCase()}`;
+          const current = best.get(key);
+          const rank = (entry) => entry.completedAt || Infinity;
+          if (!current || rank(row) < rank(current)) best.set(key, row);
+        }
+        return [...best.values()];
+      }
       function assignmentRows(links = state.assignments) {
         const grouped = new Map();
         for (const item of links) {
           if (!item?.taskId) continue;
           migrateAssignmentLink(item);
-          const entry = grouped.get(item.taskId) || { taskId: item.taskId, courseIds: [], title: '', description: '', deadline: null, timeEstimate: 0 };
+          const entry = grouped.get(item.taskId) || { taskId: item.taskId, courseIds: [], title: '', description: '', deadline: null, timeEstimate: 0, completedAt: null };
           if (!entry.title && item.title) entry.title = item.title;
           if (!entry.description && item.description) entry.description = item.description;
           if (!entry.deadline && item.deadline) entry.deadline = item.deadline;
@@ -493,6 +512,7 @@
           return {
             ...entry,
             task: live || archived || null,
+            completedAt: (live || archived)?.doneOn || entry.completedAt,
             archivedInSp: !live && !!archived,
             course: state.courses.find((course) => entry.courseIds.includes(course.id)) || null,
           };
@@ -505,7 +525,7 @@
         if (row.archivedInSp) badges.push(`<span class="badge">${esc(await tr('UI.ASSIGNMENT_ARCHIVED_IN_SP'))}</span>`);
         else if (!task) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_MISSING'))}</span>`);
         else if (overdue) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_OVERDUE'))}</span>`);
-        const metaText = [row.course?.name || '', assignmentDeadlineText(row) || await tr('UI.ASSIGNMENT_NO_DEADLINE')].filter(Boolean).map(esc).join(' · ');
+        const metaText = [row.course?.name || '', assignmentDeadlineText(row) || await tr('UI.ASSIGNMENT_NO_DEADLINE'), row.completedAt ? `${await tr('UI.ASSIGNMENT_DONE')} ${new Date(row.completedAt).toLocaleString()}` : ''].filter(Boolean).map(esc).join(' · ');
         const badgeHtml = badges.join(' ');
         const actions = archived
           ? `<button class="plain" type="button" data-assignment-action="restore" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.RESTORE'))}</button><button class="plain danger" type="button" data-assignment-action="remove-archived" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.REMOVE_ARCHIVED'))}</button>`
@@ -522,10 +542,10 @@
       async function renderAssignments() {
         await refreshTasks();
         if (recoverAssignmentLinks()) await save();
-        const rows = assignmentRows();
-        const open = rows.filter((row) => !row.archivedInSp && !row.task?.isDone);
-        const done = rows.filter((row) => row.archivedInSp || row.task?.isDone);
-        const archived = assignmentRows(state.archivedAssignments);
+        const rows = uniqueAssignmentRows(assignmentRows());
+        const open = rows.filter((row) => !row.completedAt && !row.archivedInSp && !row.task?.isDone);
+        const done = rows.filter((row) => row.completedAt || row.archivedInSp || row.task?.isDone);
+        const archived = uniqueAssignmentRows(assignmentRows(state.archivedAssignments));
         const due = (row) => assignmentDeadline(row)?.getTime() ?? Infinity;
         const sortRows = (list) => list.sort((a, b) => due(a) - due(b) || String(a.title || a.task?.title || '').localeCompare(String(b.title || b.task?.title || '')));
         sortRows(open); sortRows(done); sortRows(archived);
@@ -560,7 +580,7 @@
         return task.deadlineWithTime ? new Date(task.deadlineWithTime).toLocaleString() : task.deadlineDay || '';
       }
       function assignmentOverdue(row) {
-        if (row?.task?.isDone) return false;
+        if (row?.completedAt || row?.task?.isDone) return false;
         const value = row?.deadline;
         if (value) return (value.endsWith('T00:00') ? value.slice(0, 10) < localDate(new Date()) : new Date(value).getTime() < Date.now());
         const task = row?.task;
