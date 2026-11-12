@@ -6,6 +6,10 @@ import { runInNewContext } from 'node:vm';
 const html = readFileSync(process.argv[2] || new URL('../index.html', import.meta.url), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(source, 'inline plugin script exists');
+assert.ok(!html.includes('id="mobile-more"'), 'the redundant mobile More menu is gone');
+assert.match(html, /class="nav-fab-space"/, 'the bottom nav reserves the host FAB gap');
+assert.match(html, /\.plain\.danger \{/, 'destructive plain buttons use the danger color');
+assert.ok(!html.includes('assignmentTouchX'), 'the accidental swipe gesture is gone');
 
 const elements = new Map();
 const enMessages = JSON.parse(readFileSync(new URL('../i18n/en.json', import.meta.url), 'utf8'));
@@ -38,6 +42,7 @@ const mockTags = [];
 const mockProjects = [];
 let projectCreates = 0;
 const mockTasks = [];
+const mockArchivedTasks = [];
 let tagCreates = 0;
 let addTaskCount = 0;
 let addedTask = null;
@@ -68,7 +73,7 @@ const context = {
     cfg: { platform: 'desktop', lang: { code: 'en' } },
     loadSyncedData: async (key) => persisted.get(key) || null,
     persistDataSynced: async (value, key) => persisted.set(key, value),
-    getAllProjects: async () => mockProjects, getAllTags: async () => mockTags, getTasks: async () => mockTasks,
+    getAllProjects: async () => mockProjects, getAllTags: async () => mockTags, getTasks: async () => mockTasks, getArchivedTasks: async () => mockArchivedTasks,
     addProject: async ({ title }) => { projectCreates++; const id = `p-${projectCreates}`; mockProjects.push({ id, title }); return id; },
     addTag: async ({ title }) => { tagCreates++; mockTags.push({ id: 'course-tag', title }); return 'course-tag'; },
     addTask: async (task) => {
@@ -167,6 +172,14 @@ context.grid = grid;
 assert.ok(evaluate('rowsToCourses(parseCsv(grid)).length') >= 1);
 
 evaluate("state.semester = { name: 'Test', startDate: '2026-09-07', weeks: 16 }");
+context.weekNow = new Date('2026-09-16T10:00:00');
+assert.equal(evaluate('currentSemesterWeek(weekNow)'), 2);
+evaluate('selectedWeek = 1; selectedWeekManual = false');
+assert.equal(evaluate('followCurrentWeek(weekNow)'), true, 'an untouched timetable follows the current week');
+assert.equal(evaluate('selectedWeek'), 2);
+evaluate('selectedWeekManual = true; selectedWeek = 1');
+assert.equal(evaluate('followCurrentWeek(weekNow)'), false, 'a manually chosen week is not moved');
+evaluate('selectedWeekManual = false; selectedWeek = 1');
 evaluate("state.courses = [{ id:'short', name:'Same course', weekday:1, startTime:'09:00', endTime:'09:45', startWeek:1, endWeek:16, pattern:'every', customWeeks:[] }, { id:'long', name:'Same course', weekday:1, startTime:'09:00', endTime:'10:30', startWeek:1, endWeek:16, pattern:'every', customWeeks:[] }]");
 assert.deepEqual(Array.from(evaluate('coursesForWeek(1).map((course) => course.id)')), ['long']);
 assert.equal(evaluate('conflictIds(state.courses, 1).size'), 0);
@@ -295,6 +308,10 @@ assert.deepEqual(Array.from(evaluate('courseWeekdays(state.courses[0])')), [1, 3
 assert.deepEqual(Array.from(evaluate('coursesForWeek(1).map((course) => course.weekday)')), [1, 3]);
 assert.deepEqual(Array.from(evaluate('coursesForWeek(2).map((course) => course.weekday)')), [1, 3]);
 assert.equal(evaluate('weekStatistics(1).totalMinutes'), 200, 'both weekly occurrences count');
+// A multi-weekday course is one stored record, but the highlight belongs to the
+// Wednesday occurrence only; keying by id alone lit up Monday too.
+context.highlightNow = new Date('2026-09-09T08:30:00');
+assert.equal(evaluate('timetableHighlights(highlightNow).currentKey'), 'multi|3');
 context.multiIcs = evaluate('buildIcs()');
 assert.equal((context.multiIcs.match(/BEGIN:VEVENT/g) || []).length, 32, 'two events for each of the 16 teaching weeks');
 assert.ok(context.multiIcs.includes('DTSTART:20260907T080000'), 'Monday occurrence in the calendar');
@@ -426,9 +443,9 @@ assert.ok(assignmentsHtml.includes('2026-11-02'), 'the view shows the deadline')
 assert.ok(assignmentsHtml.includes('Paper'), 'the view names the course');
 // Editing writes title, deadline and estimate back through updateTask.
 evaluate(`openAssignmentEdit('${assignmentTask.id}')`);
-assert.equal(element('assignment-edit-title').value, '[Paper] Essay');
+assert.equal(element('assignment-edit-title').value, 'Essay', 'the course prefix is not shown in the title editor');
 assert.equal(element('assignment-edit-deadline').value, '2026-11-02T00:00');
-element('assignment-edit-title').value = '[Paper] Essay v2';
+element('assignment-edit-title').value = 'Essay v2';
 element('assignment-edit-deadline').value = '2026-11-09T00:00';
 element('assignment-edit-estimate').value = '45';
 await evaluate("$('assignment-edit-form').onsubmit({ preventDefault() {} })");
@@ -463,32 +480,25 @@ assert.equal(evaluate('settings.autoSync'), false, 'the toggle pauses auto sync'
 assert.equal(element('sync-auto-badge').textContent, 'Auto sync off', 'the status follows the toggle');
 await evaluate("$('auto-sync-toggle').onclick()");
 assert.equal(evaluate('settings.autoSync'), true, 'the toggle resumes auto sync');
-// A record with stored metadata rebuilds a task that disappeared from SP.
-evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5', taskPrefix:'[Paper]' }]; state.assignments = [{ taskId:'gone-rebuild', courseId:'hw', title:'[Paper] Rebuild', description:'Rebuild me', deadline:'2026-11-06T00:00', timeEstimate:1800000 }]; spTasks = [];");
+// A missing task must stay missing: recreating it here was what restored every
+// assignment the user had already completed and archived in SP.
+evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5', taskPrefix:'[Paper]' }]; state.assignments = [{ taskId:'gone-rebuild', courseId:'hw', title:'[Paper] Rebuild', description:'Rebuild me', deadline:'2026-11-06T00:00', timeEstimate:1800000 }]; spTasks = []; spArchivedTasks = [];");
 const beforeRebuild = addTaskCount;
 await evaluate('syncAssignments()');
-assert.equal(addTaskCount - beforeRebuild, 1, 'sync recreates a missing assignment task');
-const rebuilt = mockTasks.find((task) => task.title === '[Paper] Rebuild');
-assert.ok(rebuilt, 'the rebuilt task keeps its stored title');
-assert.equal(rebuilt.deadlineDay, '2026-11-06', 'the rebuilt task keeps its stored deadline');
-assert.equal(evaluate(`state.assignments[0].taskId === '${rebuilt.id}'`), true, 'the record points at the rebuilt task');
-// A link from an older build gains its title/deadline from the live task once.
-context.legacyTask = { id:'legacy-task', title:'[Paper] Legacy', notes:'Course: Paper\nCourse IDs: hw', deadlineDay:'2026-11-07', timeEstimate:3600000, isDone:false };
-mockTasks.push(context.legacyTask);
-evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]; state.assignments = [{ taskId:'legacy-task', courseId:'hw' }]; spTasks = [legacyTask]; activeView = 'assignments';");
+assert.equal(addTaskCount, beforeRebuild, 'sync does not recreate a missing assignment task');
+assert.equal(evaluate("state.assignments[0].taskId"), 'gone-rebuild', 'the record keeps its missing task id');
+// An archived SP task is still a known task: show it as archived instead of
+// "Task not found", and never create a second copy.
+mockArchivedTasks.length = 0;
+context.archivedTask = { id:'archived-hw', title:'[Paper] Archived', notes:'Course: Paper\nCourse IDs: hw', deadlineDay:'2026-11-04', isDone:true };
+mockArchivedTasks.push(context.archivedTask);
+evaluate("state.assignments = [{ taskId:'archived-hw', courseId:'hw' }]; spTasks = []; activeView = 'assignments';");
+const beforeArchived = addTaskCount;
 await evaluate('render()');
-const legacyHtml = element('assignments-view').innerHTML;
-assert.ok(legacyHtml.includes('[Paper] Legacy'), 'an old link adopts the task title');
-assert.ok(legacyHtml.includes('2026-11-07'), 'an old link adopts the task deadline');
-await evaluate('syncAssignments()');
-assert.equal(evaluate("state.assignments[0].title"), '[Paper] Legacy', 'the migrated title is stored on the link');
-// A record without a stored title still rebuilds a task with the course prefix.
-evaluate("state.assignments = [{ taskId:'gone-no-title', courseId:'hw', deadline:'2026-11-09T00:00' }]; spTasks = [];");
-const beforeNoTitle = addTaskCount;
-await evaluate('syncAssignments()');
-assert.equal(addTaskCount - beforeNoTitle, 1, 'sync rebuilds a task even without a stored title');
-const rebuiltNoTitle = mockTasks.find((task) => String(task.title).startsWith('[Paper]') && task.deadlineDay === '2026-11-09');
-assert.ok(rebuiltNoTitle, 'the rebuilt task uses the course prefix and keeps the deadline');
+const archivedHtml = element('assignments-view').innerHTML;
+assert.ok(archivedHtml.includes('[Paper] Archived'), 'an archived task stays visible');
+assert.ok(archivedHtml.includes('Archived in Super Productivity'), 'the row names the archived state');
+assert.equal(addTaskCount, beforeArchived, 'an archived task is not recreated');
 // A missing SP task must not remove the assignment itself or its deadline.
 evaluate("state.assignments = [{ taskId:'gone-task', courseId:'hw', title:'[Paper] Ghost', description:'', deadline:'2026-11-05T00:00' }]; spTasks = []; activeView = 'assignments';");
 await evaluate('render()');

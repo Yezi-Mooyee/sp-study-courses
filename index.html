@@ -85,6 +85,7 @@
       .primary, .plain { min-height: 40px; border-radius: 4px; padding: 8px 14px; }
       .primary { border: 0; background: var(--plugin-accent, var(--c-accent)); color: var(--text-color-most-intense); }
       .plain { border: 1px solid var(--divider-color); background: transparent; color: inherit; }
+      .plain.danger { color: var(--color-danger, #dc2626); }
       dialog { color: var(--text-color, #222); background: var(--card-bg, #fff); border: 1px solid var(--divider-color, #ddd); border-radius: 8px; width: min(700px, calc(100vw - 32px)); }
       dialog::backdrop { background: #0006; }
       dialog form { display: grid; gap: var(--s2); }
@@ -100,13 +101,13 @@
         .assignment-row { flex-direction: column; align-items: stretch; } .assignment-actions { justify-content: flex-start; } .sync-panel { align-items: flex-start; }
         button, summary, input, select { min-height: 44px; } dialog { box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; border: 0; } dialog form { min-height: calc(100dvh - 32px); align-content: start; }
         .preview-table, .preview-table tbody, .preview-table tr, .preview-table td { display: block; width: 100%; box-sizing: border-box; } .preview-table thead { display: none; } .preview-table tr { margin-bottom: 10px; padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px; } .preview-table td { border: 0; padding: 3px 0; }
-        .bottom-nav { position: fixed; display: flex; justify-content: space-between; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--divider-color); padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); } .bottom-nav button { flex: 1; border: 0; background: transparent; color: inherit; font-size: .8rem; } .nav-gap { flex: 0 0 18%; }
+        .bottom-nav { position: fixed; display: flex; align-items: stretch; justify-content: space-between; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--divider-color); padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); } .bottom-nav .nav-side { display: flex; flex: 1; gap: 2px; } .bottom-nav .nav-side.nav-right { justify-content: flex-end; } .bottom-nav button { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font-size: .8rem; padding: 0 4px; } .nav-fab-space { flex: 0 0 72px; }
       }
     </style>
   </head>
   <body>
     <main class="page">
-      <div class="toolbar"><h1 data-i18n="UI.TITLE">Courses & Timetable</h1><div class="actions"><button id="import" class="plain" data-i18n="UI.IMPORT">Import</button><button id="export" class="plain" data-i18n="UI.EXPORT">Export</button><button id="sync-all" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="add" class="primary" data-i18n="UI.ADD_COURSE">Add course</button><button id="settings" class="plain" data-i18n="UI.SETTINGS">Settings</button><button id="mobile-more" class="plain mobile-only" data-i18n-aria-label="UI.MORE" aria-label="More">⋮</button></div></div>
+      <div class="toolbar"><h1 data-i18n="UI.TITLE">Courses & Timetable</h1><div class="actions"><button id="import" class="plain" data-i18n="UI.IMPORT">Import</button><button id="export" class="plain" data-i18n="UI.EXPORT">Export</button><button id="sync-all" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="add" class="primary" data-i18n="UI.ADD_COURSE">Add course</button><button id="settings" class="plain" data-i18n="UI.SETTINGS">Settings</button></div></div>
       <input id="import-file" class="hidden-input" type="file" accept=".csv,.html,.htm,.xlsx,.docx,text/csv,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
       <section class="panel semester-switcher">
         <label><span data-i18n="UI.CURRENT_SEMESTER">Current semester</span><select id="semester-select"></select></label>
@@ -127,14 +128,14 @@
       </form></dialog>
       <nav class="view-tabs" data-i18n-aria-label="UI.WORKSPACE_VIEWS" aria-label="Workspace views"><button class="plain view-tab active" data-view="timetable" data-i18n="UI.VIEW_TIMETABLE">Timetable</button><button class="plain view-tab" data-view="assignments" data-i18n="UI.VIEW_ASSIGNMENTS">Assignments</button><button class="plain view-tab" data-view="courses" data-i18n="UI.COURSES">Courses</button></nav>
       <section id="view-timetable" class="view-panel">
-        <div class="week-nav"><button id="prev" class="plain" data-i18n="UI.PREVIOUS">Previous</button><strong id="week-label"></strong><input id="week-jump" style="width:64px" type="number" min="1" step="1" data-i18n-aria-label="UI.WEEK" aria-label="Week" /><button id="next" class="plain" data-i18n="UI.NEXT">Next</button><select id="display-mode" class="display-toggle" data-i18n-aria-label="UI.DISPLAY_MODE" aria-label="Display mode"><option value="timeline" data-i18n="UI.TIMELINE">Timeline</option><option value="list" data-i18n="UI.LIST">Compact list</option></select></div>
+        <div class="week-nav"><button id="prev" class="plain" data-i18n="UI.PREVIOUS">Previous</button><strong id="week-label"></strong><span id="week-current" class="muted"></span><input id="week-jump" style="width:64px" type="number" min="1" step="1" data-i18n-aria-label="UI.WEEK" aria-label="Week" /><button id="next" class="plain" data-i18n="UI.NEXT">Next</button><select id="display-mode" class="display-toggle" data-i18n-aria-label="UI.DISPLAY_MODE" aria-label="Display mode"><option value="timeline" data-i18n="UI.TIMELINE">Timeline</option><option value="list" data-i18n="UI.LIST">Compact list</option></select></div>
          <section class="panel status" aria-live="polite"><div id="current-status" class="status-main"></div><div id="next-status" class="muted"></div></section>
          <section id="week-stats" class="stats" data-i18n-aria-label="UI.WEEK_STATS" aria-label="Week statistics"></section>
         <section id="timetable" class="week-grid"></section>
       </section>
       <section id="view-assignments" class="view-panel" hidden><div id="assignments-view"></div></section>
       <section id="view-courses" class="view-panel" hidden><div class="course-list-head"><h2 data-i18n="UI.COURSES">Courses</h2><label><span data-i18n="UI.SORT_BY">Sort by</span><select id="course-sort"><option value="time" data-i18n="UI.SORT_TIME">Time</option><option value="name" data-i18n="UI.SORT_NAME">Name</option></select></label></div><div id="courses"></div></section>
-      <nav class="bottom-nav"><button data-mobile-view="timetable" data-i18n="UI.VIEW_TIMETABLE">Timetable</button><span class="nav-gap" aria-hidden="true"></span><button data-mobile-view="assignments" data-i18n="UI.ASSIGNMENTS_SHORT">Tasks</button><button data-mobile-view="courses" data-i18n="UI.COURSES">Courses</button></nav>
+      <nav class="bottom-nav"><div class="nav-side"><button data-mobile-view="timetable" data-i18n="UI.VIEW_TIMETABLE">Timetable</button><button data-mobile-view="assignments" data-i18n="UI.ASSIGNMENTS_SHORT">Tasks</button></div><div class="nav-fab-space" aria-hidden="true"></div><div class="nav-side nav-right"><button data-mobile-view="courses" data-i18n="UI.COURSES">Courses</button></div></nav>
     </main>
 
     <dialog id="course-dialog">
@@ -245,7 +246,6 @@
       <h2 data-i18n="UI.EXPORT">Export</h2>
       <div class="actions"><button id="export-ics" type="button" class="plain">ICS</button><button id="export-csv" type="button" class="plain">CSV</button><button id="export-json" type="button" class="plain" data-i18n="UI.EXPORT_JSON">JSON backup</button><button class="plain" data-i18n="UI.CANCEL">Cancel</button></div>
     </form></dialog>
-    <dialog id="mobile-more-dialog"><form method="dialog"><h2 data-i18n="UI.MORE">More</h2><div class="actions"><button id="mobile-export" type="button" class="plain" data-i18n="UI.EXPORT">Export</button><button id="mobile-sync" type="button" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="mobile-settings" type="button" class="plain" data-i18n="UI.SETTINGS">Settings</button><button class="plain" data-i18n="UI.CANCEL">Cancel</button></div></form></dialog>
     <dialog id="note-link-dialog"><form method="dialog"><h2 data-i18n="UI.OPEN_NOTES">Open course notes</h2><input id="note-link-value" readonly /><div class="actions"><a id="note-link-open" class="plain" target="_blank" rel="noopener" data-i18n="UI.OPEN_NOTES">Open course notes</a><button id="note-link-copy" type="button" class="plain" data-i18n="UI.COPY_LINK">Copy link</button><button class="plain" data-i18n="UI.CLOSE">Close</button></div></form></dialog>
     <dialog id="export-copy-dialog"><form method="dialog"><h2 data-i18n="UI.EXPORT">Export</h2><p data-i18n="UI.EXPORT_FALLBACK">If the download did not start, copy the file contents below.</p><textarea id="export-copy-data" rows="12" readonly></textarea><div class="actions"><button id="export-copy-button" type="button" class="plain" data-i18n="UI.COPY_EXPORT">Copy contents</button><button class="plain" data-i18n="UI.CLOSE">Close</button></div></form></dialog>
 
@@ -262,9 +262,11 @@
       let projects = [];
       let tags = [];
       let selectedWeek = 1;
+      let selectedWeekManual = false;
       let displayMode = 'timeline';
       let activeView = 'timetable';
       let spTasks = [];
+      let spArchivedTasks = [];
       let pendingImport = null;
       let initialized = false;
       let autoCheckedOnOpen = false;
@@ -373,7 +375,8 @@
         state.ignoredAssignments = Array.isArray(data.ignoredAssignments) ? data.ignoredAssignments : [];
         state.events = Array.isArray(data.events) ? data.events : [];
         state.exceptions = Array.isArray(data.exceptions) ? data.exceptions : [];
-        selectedWeek = 1;
+        selectedWeek = currentSemesterWeek() || 1;
+        selectedWeekManual = false;
         await save();
         renderSemesterOptions();
         await render();
@@ -437,12 +440,18 @@
       }
       const tasksForCourse = (course) => spTasks.filter((task) => taskCourse(task)?.id === course.id);
       const openTasksForCourse = (course) => tasksForCourse(course).filter((task) => !task.isDone);
-      async function refreshTasks() { try { spTasks = typeof PluginAPI.getTasks === 'function' ? await PluginAPI.getTasks() : []; } catch (error) { console.error(error); } }
+      const allSpTasks = () => [...spTasks, ...spArchivedTasks];
+      async function refreshTasks() {
+        try { spTasks = typeof PluginAPI.getTasks === 'function' ? await PluginAPI.getTasks() : []; } catch (error) { console.error(error); }
+        try { spArchivedTasks = typeof PluginAPI.getArchivedTasks === 'function' ? await PluginAPI.getArchivedTasks() : []; } catch (error) { console.error(error); }
+        if (!Array.isArray(spTasks)) spTasks = [];
+        if (!Array.isArray(spArchivedTasks)) spArchivedTasks = [];
+      }
       // One assignment task may be linked to every course record in a group, so the
       // list dedupes by task id before joining the current SP task and course.
       function recoverAssignmentLinks() {
         let changed = false;
-        for (const task of spTasks || []) {
+        for (const task of allSpTasks()) {
           const match = String(task.notes || '').match(/Course IDs:\s*([^\n]+)/i);
           if (!match || state.ignoredAssignments.includes(task.id) || state.assignments.some((link) => link.taskId === task.id)) continue;
           for (const courseId of match[1].split(',').map((value) => value.trim()).filter(Boolean)) {
@@ -455,7 +464,7 @@
       }
       function migrateAssignmentLink(link) {
         if (link.title) return;
-        const task = spTasks.find((item) => item.id === link.taskId);
+        const task = allSpTasks().find((item) => item.id === link.taskId);
         if (!task) return;
         link.title = task.title;
         link.description = assignmentDescriptionFromNotes(task.notes);
@@ -475,23 +484,29 @@
           if (item.courseId && !entry.courseIds.includes(item.courseId)) entry.courseIds.push(item.courseId);
           grouped.set(item.taskId, entry);
         }
-        return [...grouped.values()].map((entry) => ({
-          ...entry,
-          task: spTasks.find((task) => task.id === entry.taskId) || null,
-          course: state.courses.find((course) => entry.courseIds.includes(course.id)) || null,
-        }));
+        return [...grouped.values()].map((entry) => {
+          const live = spTasks.find((task) => task.id === entry.taskId);
+          const archived = !live ? spArchivedTasks.find((task) => task.id === entry.taskId) : null;
+          return {
+            ...entry,
+            task: live || archived || null,
+            archivedInSp: !live && !!archived,
+            course: state.courses.find((course) => entry.courseIds.includes(course.id)) || null,
+          };
+        });
       }
       async function assignmentRowHtml(row, archived = false) {
         const task = row.task;
         const overdue = assignmentOverdue(row);
         const badges = [];
-        if (!task) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_MISSING'))}</span>`);
+        if (row.archivedInSp) badges.push(`<span class="badge">${esc(await tr('UI.ASSIGNMENT_ARCHIVED_IN_SP'))}</span>`);
+        else if (!task) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_MISSING'))}</span>`);
         else if (overdue) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_OVERDUE'))}</span>`);
         const metaText = [row.course?.name || '', assignmentDeadlineText(row) || await tr('UI.ASSIGNMENT_NO_DEADLINE')].filter(Boolean).map(esc).join(' · ');
         const badgeHtml = badges.join(' ');
         const actions = archived
-          ? `<button class="plain" type="button" data-assignment-action="restore" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.RESTORE'))}</button><button class="plain" type="button" data-assignment-action="remove-archived" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.REMOVE_ARCHIVED'))}</button>`
-          : `<button class="plain" type="button" data-assignment-action="edit" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.EDIT'))}</button>`;
+          ? `<button class="plain" type="button" data-assignment-action="restore" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.RESTORE'))}</button><button class="plain danger" type="button" data-assignment-action="remove-archived" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.REMOVE_ARCHIVED'))}</button>`
+          : `<button class="plain" type="button" data-assignment-action="edit" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.MANAGE'))}</button>`;
         return `<article class="assignment-row" data-task-id="${esc(row.taskId)}"${archived ? ' data-archived="true"' : ''}><div class="assignment-main"><strong>${esc(row.title || task?.title || await tr('UI.ASSIGNMENT_TITLE'))}</strong><div class="assignment-meta muted">${metaText}${badgeHtml ? ` · ${badgeHtml}` : ''}</div></div><div class="assignment-actions">${actions}</div></article>`;
       }
       async function unlinkAssignment(taskId) {
@@ -505,8 +520,8 @@
         await refreshTasks();
         if (recoverAssignmentLinks()) await save();
         const rows = assignmentRows();
-        const open = rows.filter((row) => !row.task?.isDone);
-        const done = rows.filter((row) => row.task?.isDone);
+        const open = rows.filter((row) => !row.archivedInSp && !row.task?.isDone);
+        const done = rows.filter((row) => row.archivedInSp || row.task?.isDone);
         const archived = assignmentRows(state.archivedAssignments);
         const due = (row) => assignmentDeadline(row)?.getTime() ?? Infinity;
         const sortRows = (list) => list.sort((a, b) => due(a) - due(b) || String(a.title || a.task?.title || '').localeCompare(String(b.title || b.task?.title || '')));
@@ -523,7 +538,7 @@
         if (archived.length) {
           html += `<details class="assignment-archive"><summary>${esc(await tr('UI.ASSIGNMENTS_ARCHIVE'))} <span class="badge">${archived.length}</span></summary>`;
           for (const row of archived) html += await assignmentRowHtml(row, true);
-          html += `<div class="actions"><button class="plain" type="button" id="assignment-clear-archive">${esc(await tr('UI.CLEAR_ARCHIVE'))}</button></div></details>`;
+          html += `<div class="actions"><button class="plain danger" type="button" id="assignment-clear-archive">${esc(await tr('UI.CLEAR_ARCHIVE'))}</button></div></details>`;
         }
         $('assignments-view').innerHTML = html;
       }
@@ -595,6 +610,17 @@
         const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
         return Math.floor((day.getTime() - start.getTime()) / 604800000) + 1;
       }
+      function currentSemesterWeek(now = new Date()) {
+        const week = semesterWeek(now);
+        return week >= 1 && week <= state.semester.weeks ? week : null;
+      }
+      // Follow the calendar only while the reader has not navigated away. Once a
+      // week is chosen manually, a passing Monday must not yank the page.
+      function followCurrentWeek(now = new Date()) {
+        const week = currentSemesterWeek(now);
+        if (week && !selectedWeekManual && selectedWeek !== week) { selectedWeek = week; return true; }
+        return false;
+      }
       function occurrenceFor(course, week) {
         const resolved = courseSessions(course, week)[0];
         if (!state.semester.startDate || !resolved) return null;
@@ -604,6 +630,10 @@
         const end = new Date(date); const [endHour, endMinute] = resolved.endTime.split(':').map(Number); end.setHours(endHour, endMinute, 0, 0);
         return { course: resolved, week, start, end };
       }
+      // One stored course can meet on several weekdays, so an id alone would mark
+      // every day of that course as "current" or "next". The weekday is part of
+      // the occurrence identity used by the timetable highlight.
+      const occurrenceKey = (course) => `${course.id}|${course.weekday}`;
       function timetableHighlights(now = new Date()) {
         const week = semesterWeek(now);
         const weekday = now.getDay() || 7;
@@ -612,7 +642,7 @@
         const today = coursesForWeek(week).filter((course) => Number(course.weekday) === weekday).sort((a, b) => a.startTime.localeCompare(b.startTime));
         const current = today.find((course) => minutesOfDay(course.startTime) <= minutes && minutes < minutesOfDay(course.endTime));
         const next = !current ? today.find((course) => minutesOfDay(course.startTime) > minutes) : null;
-        return { currentId: current?.id, nextId: next?.id };
+        return { currentKey: current ? occurrenceKey(current) : null, nextKey: next ? occurrenceKey(next) : null };
       }
       const clockTime = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
       function weekStatistics(week) {
@@ -672,6 +702,8 @@
         const effectiveDisplayMode = mobileList ? 'list' : displayMode;
         $('display-mode').value = effectiveDisplayMode;
         $('week-label').textContent = await tr('UI.WEEK', { count: selectedWeek });
+        const currentWeek = currentSemesterWeek();
+        $('week-current').textContent = currentWeek ? await tr('UI.CURRENT_WEEK_AT', { week: currentWeek }) : '';
         $('week-jump').value = selectedWeek;
         $('prev').disabled = selectedWeek <= 1;
         $('next').disabled = selectedWeek >= state.semester.weeks;
@@ -688,13 +720,13 @@
         const isCurrentWeek = selectedWeek === semesterWeek(new Date());
         const todayWeekday = new Date().getDay() || 7;
         const highlight = isCurrentWeek ? timetableHighlights() : {};
-        const nextCourseId = highlight.nextId;
+        const nextCourseKey = highlight.nextKey;
         for (const day of weekdays) {
           const active = weekCourses.filter((course) => Number(course.weekday) === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
-          if (effectiveDisplayMode === 'list') { const currentCourseId = isCurrentWeek ? highlight.currentId : null; const today = isCurrentWeek && day === todayWeekday; weekHtml += `<div class="day${today ? ' today' : ''}"><h3>${esc(await tr(`DAY.${day}`))}${today ? ` · ${esc(await tr('UI.VIEW_TODAY'))}` : ''}</h3>${active.length ? active.map((course) => `<div class="class-card${currentCourseId === course.id ? ' current-course' : ''}${nextCourseId === course.id ? ' next-course' : ''}${conflicts.has(course.id) ? ' danger' : ''}" data-course-id="${esc(course.id)}" role="button" tabindex="0" style="--course-color:${esc(course.color)}"><strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`).join('') : ''}</div>`; }
+          if (effectiveDisplayMode === 'list') { const currentCourseKey = isCurrentWeek ? highlight.currentKey : null; const today = isCurrentWeek && day === todayWeekday; weekHtml += `<div class="day${today ? ' today' : ''}"><h3>${esc(await tr(`DAY.${day}`))}${today ? ` · ${esc(await tr('UI.VIEW_TODAY'))}` : ''}</h3>${active.length ? active.map((course) => { const key = occurrenceKey(course); return `<div class="class-card${currentCourseKey === key ? ' current-course' : ''}${nextCourseKey === key ? ' next-course' : ''}${conflicts.has(course.id) ? ' danger' : ''}" data-course-id="${esc(course.id)}" data-course-key="${esc(key)}" role="button" tabindex="0" style="--course-color:${esc(course.color)}"><strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('') : ''}</div>`; }
           else {
-            const currentCourseId = isCurrentWeek ? highlight.currentId : null;
-            const cards = timelineLayout(active).map(({ course, lane, lanes }) => { const top = Math.max(0, (minutesOfDay(course.startTime) - 7 * 60)); const height = Math.max(30, minutesOfDay(course.endTime) - minutesOfDay(course.startTime)); const label = settings.timeLabels === 'each' ? `<div class="timeline-time-label">${esc(course.startTime)}</div>` : ''; const width = 100 / lanes; return `<div class="class-card timeline-card${conflicts.has(course.id) ? ' danger' : ''}${currentCourseId === course.id ? ' current-course' : ''}${nextCourseId === course.id ? ' next-course' : ''}" data-course-id="${esc(course.id)}" role="button" tabindex="0" style="--course-color:${esc(course.color)};top:${top}px;height:${height}px;left:calc(${lane * width}% + 2px);right:auto;width:calc(${width}% - 4px)">${label}<strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('');
+            const currentCourseKey = isCurrentWeek ? highlight.currentKey : null;
+            const cards = timelineLayout(active).map(({ course, lane, lanes }) => { const key = occurrenceKey(course); const top = Math.max(0, (minutesOfDay(course.startTime) - 7 * 60)); const height = Math.max(30, minutesOfDay(course.endTime) - minutesOfDay(course.startTime)); const label = settings.timeLabels === 'each' ? `<div class="timeline-time-label">${esc(course.startTime)}</div>` : ''; const width = 100 / lanes; return `<div class="class-card timeline-card${conflicts.has(course.id) ? ' danger' : ''}${currentCourseKey === key ? ' current-course' : ''}${nextCourseKey === key ? ' next-course' : ''}" data-course-id="${esc(course.id)}" data-course-key="${esc(key)}" role="button" tabindex="0" style="--course-color:${esc(course.color)};top:${top}px;height:${height}px;left:calc(${lane * width}% + 2px);right:auto;width:calc(${width}% - 4px)">${label}<strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('');
             const now = new Date(), nowMinutes = now.getHours() * 60 + now.getMinutes();
             const current = selectedWeek === semesterWeek(now) && day === (now.getDay() || 7) && nowMinutes >= 7 * 60 && nowMinutes <= 22 * 60 ? `<div class="current-time-line" style="top:${nowMinutes - 7 * 60}px"></div>` : '';
             weekHtml += `<div class="day"><h3>${esc(await tr(`DAY.${day}`))}</h3><div class="timeline"><div class="timeline-track">${current}${cards}</div></div></div>`;
@@ -718,7 +750,7 @@
           return `<article class="course" data-course-group="${esc(group.key)}">
             <div class="course-head"><strong>${esc(group.name)}</strong><span class="badge">${tasks.length} ${esc(await tr('UI.OPEN_TASKS'))}</span><span class="badge">${esc(await tr(syncBadge))}</span></div>
             <div class="course-bottom"><div class="course-description">${meta ? `<div class="muted">${esc(meta)}</div>` : ''}</div>
-              <div class="course-actions"><button class="plain" data-action="assignment" data-group="${esc(group.key)}">${esc(await tr('UI.ADD_TASK'))}</button><button class="plain" data-action="edit" data-id="${esc(course.id)}">${esc(await tr('UI.EDIT'))}</button><details class="course-more"><summary class="plain">${esc(await tr('UI.MORE'))}</summary><div class="course-more-menu"><button class="plain" data-action="event" data-id="${esc(course.id)}">${esc(await tr('UI.ADD_EVENT'))}</button><button class="plain" data-action="exception" data-id="${esc(course.id)}">${esc(await tr('UI.EXCEPTION'))}</button><button class="plain" data-action="sync" data-group="${esc(group.key)}">${esc(await tr('UI.SYNC'))}</button><button class="plain" data-action="delete" data-group="${esc(group.key)}">${esc(await tr('UI.DELETE'))}</button></div></details></div>
+              <div class="course-actions"><button class="plain" data-action="assignment" data-group="${esc(group.key)}">${esc(await tr('UI.ADD_TASK'))}</button><button class="plain" data-action="edit" data-id="${esc(course.id)}">${esc(await tr('UI.EDIT'))}</button><details class="course-more"><summary class="plain">${esc(await tr('UI.MORE'))}</summary><div class="course-more-menu"><button class="plain" data-action="event" data-id="${esc(course.id)}">${esc(await tr('UI.ADD_EVENT'))}</button><button class="plain" data-action="exception" data-id="${esc(course.id)}">${esc(await tr('UI.EXCEPTION'))}</button><button class="plain" data-action="sync" data-group="${esc(group.key)}">${esc(await tr('UI.SYNC'))}</button><button class="plain danger" data-action="delete" data-group="${esc(group.key)}">${esc(await tr('UI.DELETE'))}</button></div></details></div>
             </div>
           </article>`;
         }))).join('');
@@ -953,6 +985,14 @@
       function assignmentNotes(description, meta) {
         return [String(description || '').trim(), meta].filter(Boolean).join('\n\n');
       }
+      function assignmentPrefix(course) {
+        return course?.taskPrefix || (course ? `[${course.name}]` : '');
+      }
+      function assignmentTitleWithoutPrefix(title, course) {
+        const prefix = assignmentPrefix(course);
+        const value = String(title || '');
+        return prefix && value.startsWith(prefix) ? value.slice(prefix.length).trim() : value;
+      }
       function assignmentDeadlineInputValue(task) {
         if (!task) return '';
         if (task.deadlineWithTime) return datetimeLocalValue(new Date(task.deadlineWithTime));
@@ -990,32 +1030,10 @@
       async function syncAssignments() {
         recoverAssignmentLinks();
         state.assignments.forEach(migrateAssignmentLink);
-        const groups = new Map();
         for (const link of state.assignments) {
-          if (!link?.taskId) continue;
-          if (!groups.has(link.taskId)) groups.set(link.taskId, []);
-          groups.get(link.taskId).push(link);
-        }
-        for (const [taskId, links] of groups) {
-          const task = spTasks.find((item) => item.id === taskId);
-          if (task) {
-            // The user may edit the task notes in SP; copy their text back into the
-            // plugin, but never overwrite the SP task from here.
-            const description = assignmentDescriptionFromNotes(task.notes);
-            if (description && links[0].description !== description) links.forEach((link) => { link.description = description; });
-            continue;
-          }
-          const link = links[0];
-          const course = state.courses.find((entry) => links.some((item) => item.courseId === entry.id));
-          if (!course || typeof PluginAPI.addTask !== 'function') continue;
-          const title = link.title || `${course.taskPrefix || `[${course.name}]`} ${await tr('UI.EVENT_ASSIGNMENT')}`.trim();
-          if (!link.title) links.forEach((item) => { item.title = title; });
-          const meta = `Course: ${course.name}\nCourse IDs: ${links.map((item) => item.courseId).join(', ')}`;
-          const id = await PluginAPI.addTask({ title, projectId: await assignmentProjectId(), tagIds: await courseTaskTagIds(course, '作业'), notes: assignmentNotes(link.description, meta), dueDay: null, timeEstimate: link.timeEstimate || 0 });
-          const updates = assignmentDeadlineFields(link.deadline);
-          if (settings.assignmentToday !== false) updates.dueDay = localDate(new Date());
-          if (Object.keys(updates).length) await PluginAPI.updateTask(id, updates);
-          links.forEach((item) => { item.taskId = id; });
+          const task = allSpTasks().find((item) => item.id === link.taskId);
+          const description = assignmentDescriptionFromNotes(task?.notes);
+          if (description && link.description !== description) link.description = description;
         }
       }
       async function syncCourses(courses, now = new Date(), kind = 'manual') {
@@ -1059,6 +1077,7 @@
       // materialised while the current one runs. The plugin page has to be open for
       // the timer to fire; a manual sync does the same work.
       async function autoSyncTick(now = new Date()) {
+        if (followCurrentWeek(now)) await render();
         if (settings.autoSync === false || isSyncingAll || !state.courses.length || !state.semester.startDate) return;
         if (typeof PluginAPI.addTask !== 'function') return;
         const index = await courseTaskIndex();
@@ -1087,10 +1106,6 @@
       $('sync-all').onclick = async () => syncCourses(state.courses);
       document.querySelectorAll('.view-tab').forEach((button) => button.onclick = async () => { activeView = button.dataset.view; await render(); });
       document.querySelectorAll('[data-mobile-view]').forEach((button) => button.onclick = async () => { activeView = button.dataset.mobileView; await render(); });
-      $('mobile-more').onclick = () => $('mobile-more-dialog').showModal();
-      $('mobile-export').onclick = () => { $('mobile-more-dialog').close(); $('export-dialog').showModal(); };
-      $('mobile-sync').onclick = () => { $('mobile-more-dialog').close(); syncCourses(state.courses); };
-      $('mobile-settings').onclick = () => { $('mobile-more-dialog').close(); $('settings').click(); };
       $('settings').onclick = async () => {
         $('settings-density').value = settings.density;
         $('settings-accent').value = settings.accent;
@@ -1141,14 +1156,15 @@
         if (value) $('assignment-deadline').value = value;
       };
       $('assignment-deadline').oninput = () => { $('assignment-class').value = ''; };
-      $('prev').onclick = async () => { selectedWeek--; await render(); };
+      $('prev').onclick = async () => { selectedWeekManual = true; selectedWeek--; await render(); };
       $('week-jump').onchange = async () => {
         const week = Number($('week-jump').value);
         if (!Number.isInteger(week)) return;
+        selectedWeekManual = true;
         selectedWeek = Math.max(1, Math.min(state.semester.weeks, week));
         await render();
       };
-      $('next').onclick = async () => { selectedWeek++; await render(); };
+      $('next').onclick = async () => { selectedWeekManual = true; selectedWeek++; await render(); };
       function openSemesterDialog(isNew) {
         $('semester-dialog').dataset.newSemester = isNew ? 'true' : 'false';
         $('semester-name').value = isNew ? '' : state.semester.name || '';
@@ -1173,7 +1189,8 @@
           state.exceptions = [];
         }
         state.semester = { name: $('semester-name').value.trim(), startDate: $('semester-start').value, weeks: Number($('semester-weeks').value) || 18 };
-        selectedWeek = Math.min(selectedWeek, state.semester.weeks);
+        selectedWeek = currentSemesterWeek() || 1;
+        selectedWeekManual = false;
         await save(); $('semester-dialog').close(); renderSemesterOptions(); await render();
       };
       $('course-form').onsubmit = async (event) => {
@@ -1234,8 +1251,9 @@
         const task = spTasks.find((item) => item.id === taskId);
         const link = state.assignments.find((item) => item.taskId === taskId);
         if (!task && !link) return;
+        const course = state.courses.find((entry) => link?.courseId === entry.id) || taskCourse(task);
         $('assignment-edit-id').value = taskId;
-        $('assignment-edit-title').value = link?.title || task?.title || '';
+        $('assignment-edit-title').value = assignmentTitleWithoutPrefix(link?.title || task?.title || '', course);
         $('assignment-edit-description').value = link?.description || assignmentDescriptionFromNotes(task?.notes) || '';
         $('assignment-edit-deadline').value = link?.deadline || assignmentDeadlineInputValue(task);
         $('assignment-edit-estimate').value = String(Math.round((link?.timeEstimate ?? task?.timeEstimate ?? 0) / 60000));
@@ -1295,24 +1313,6 @@
           await save(); await render();
         }
       };
-      let assignmentTouchX = null, assignmentTouchRow = null;
-      $('assignments-view').addEventListener('contextmenu', (event) => {
-        const row = event.target.closest('.assignment-row[data-task-id]');
-        if (!row || row.dataset.archived) return;
-        event.preventDefault();
-        openAssignmentEdit(row.dataset.taskId);
-      });
-      $('assignments-view').addEventListener('touchstart', (event) => {
-        const row = event.target.closest('.assignment-row[data-task-id]');
-        assignmentTouchRow = row && !row.dataset.archived ? row : null;
-        assignmentTouchX = assignmentTouchRow ? event.touches[0].clientX : null;
-      }, { passive: true });
-      $('assignments-view').addEventListener('touchend', (event) => {
-        if (assignmentTouchRow && assignmentTouchX !== null && event.changedTouches[0].clientX - assignmentTouchX < -50) {
-          openAssignmentEdit(assignmentTouchRow.dataset.taskId);
-        }
-        assignmentTouchRow = null; assignmentTouchX = null;
-      });
       $('assignment-edit-form').onsubmit = async (event) => {
         event.preventDefault();
         const taskId = $('assignment-edit-id').value;
@@ -1323,11 +1323,9 @@
         const description = $('assignment-edit-description').value;
         const due = $('assignment-edit-deadline').value || null;
         const timeEstimate = (Number($('assignment-edit-estimate').value) || 0) * 60000;
-        if (!task && title) {
-          const course = state.courses.find((entry) => links.some((link) => link.courseId === entry.id));
-          const prefix = course?.taskPrefix || (course ? `[${course.name}]` : '');
-          if (prefix && !title.startsWith(prefix)) title = `${prefix} ${title}`.trim();
-        }
+        const course = state.courses.find((entry) => links.some((link) => link.courseId === entry.id));
+        const prefix = assignmentPrefix(course);
+        if (prefix && title && !title.startsWith(prefix)) title = `${prefix} ${title}`.trim();
         for (const link of links) Object.assign(link, { title, description, deadline: due, timeEstimate });
         if (task) {
           const meta = String(task.notes || '').split('\n').filter((line) => /^Course( ID| IDs)?:/.test(line)).join('\n');
