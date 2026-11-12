@@ -50,17 +50,12 @@
       .current-time-line::before { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
       .next-course { outline: 2px dashed var(--plugin-accent, var(--c-accent)); }
       .current-course { outline: 2px solid var(--plugin-accent, var(--c-accent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--plugin-accent, var(--c-accent)) 20%, transparent); }
-      .plan-day, .today-block { margin-bottom: var(--s3); }
-      .plan-course { border-left: 4px solid var(--course-color, var(--plugin-accent)); padding: var(--s2); margin: var(--s) 0; background: color-mix(in srgb, var(--plugin-accent, var(--c-accent)) 6%, transparent); }
-      .task-list { margin: var(--s) 0 0; padding-left: 22px; }
-      .task-row, .event-row { margin: 6px 0; }
       .badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: .72rem; background: color-mix(in srgb, var(--plugin-accent, var(--c-accent)) 18%, transparent); }
       .warning { color: var(--color-warning, #b45309); }
       .danger { color: var(--color-danger, #dc2626); }
       .preview-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
       .preview-table th, .preview-table td { padding: 6px; border-bottom: 1px solid var(--divider-color); text-align: left; }
       .preview-scroll { max-height: 55vh; overflow: auto; }
-      .help-copy { max-height: 68vh; overflow: auto; line-height: 1.6; }
       .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s); }
       .stat { padding: var(--s2); border: 1px solid var(--divider-color); border-radius: 6px; }
       .sync-panel { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); flex-wrap: wrap; }
@@ -69,7 +64,7 @@
       .assignment-main { min-width: 0; overflow-wrap: anywhere; }
       .assignment-actions { display: flex; gap: var(--s); flex-wrap: wrap; justify-content: flex-end; }
       #course-tag-choices label { display: inline-flex; align-items: center; gap: 6px; } #course-tag-choices input { width: auto; min-height: 20px; }
-      .mobile-only, .bottom-nav { display: none; }
+      .bottom-nav { display: none; }
       .class-time, .muted { color: var(--text-color-muted); font-size: .9rem; }
       label { display: grid; gap: var(--s-half); }
       [hidden] { display: none !important; }
@@ -95,7 +90,6 @@
       @media (max-width: 680px) {
         body { padding: 10px 10px 76px; } .page { max-width: 100%; } .semester-grid, .form-grid { grid-template-columns: 1fr; }
         .toolbar { align-items: flex-start; } .toolbar h1 { font-size: 1.2rem; } .toolbar .actions { width: 100%; display: flex; flex-wrap: wrap; }
-        .mobile-only { display: inline-flex; }
         .week-grid, .week-grid.with-time-axis { display: block; overflow: visible; } .timeline-axis { display: none; } .day { display: block; padding: 6px 0; border-bottom: 1px solid var(--divider-color); } .day h3 { margin: 0 0 4px; font-size: .85rem; } .day .class-card { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px; margin-bottom: 4px; } .day .class-card .class-time { order: -1; flex: 0 0 48px; font-size: .78rem; } .day .class-card strong { flex: 1; font-size: .85rem; overflow-wrap: anywhere; } .day .class-card .muted { display: none; }
         .view-tabs { display: none; } .course-bottom { grid-template-columns: 1fr; } .course-actions { width: 100%; } .course-actions > button, .course-more { flex: 1 1 0; } .course-more > summary { text-align: center; } .course-more-menu { min-width: 160px; }
         .assignment-row { flex-direction: column; align-items: stretch; } .assignment-actions { justify-content: flex-start; } .sync-panel { align-items: flex-start; }
@@ -109,7 +103,7 @@
     <main class="page">
       <div class="toolbar"><h1 data-i18n="UI.TITLE">Courses & Timetable</h1><div class="actions"><button id="import" class="plain" data-i18n="UI.IMPORT">Import</button><button id="export" class="plain" data-i18n="UI.EXPORT">Export</button><button id="sync-all" class="plain" data-i18n="UI.SYNC_ALL">Sync</button><button id="add" class="primary" data-i18n="UI.ADD_COURSE">Add course</button><button id="settings" class="plain" data-i18n="UI.SETTINGS">Settings</button></div></div>
       <input id="import-file" class="hidden-input" type="file" accept=".csv,.html,.htm,.xlsx,.docx,text/csv,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
-      <section class="panel semester-switcher">
+      <section class="panel">
         <label><span data-i18n="UI.CURRENT_SEMESTER">Current semester</span><select id="semester-select"></select></label>
         <div class="actions"><button id="new-semester" class="plain" data-i18n="UI.NEW_SEMESTER">New semester</button><button id="edit-semester" class="plain" data-i18n="UI.EDIT_SEMESTER">Edit semester</button><button id="clear-semester" class="plain" data-i18n="UI.CLEAR_SEMESTER">Clear current timetable</button></div>
       </section>
@@ -159,7 +153,7 @@
         <div id="course-tags-row"><span data-i18n="UI.TAGS">Default tags</span><div id="course-tag-choices" class="actions"></div></div>
         <label><span data-i18n="UI.NOTE">Note</span><textarea id="note" rows="3"></textarea></label>
         <label><span data-i18n="UI.OBSIDIAN_LINK">Obsidian link</span><input id="obsidian-link" placeholder="obsidian://open?..." /></label>
-        <div class="actions"><button id="course-cancel" type="button" class="plain" data-i18n="UI.CANCEL">Cancel</button><button class="primary" data-i18n="UI.SAVE">Save</button></div>
+        <div class="actions"><button id="course-edit" type="button" class="primary" data-i18n="UI.EDIT">Edit</button><button id="course-reschedule" type="button" class="plain" data-i18n="UI.RESCHEDULE">Reschedule</button><button id="course-cancel" type="button" class="plain" data-i18n="UI.CLOSE">Close</button><button id="course-save" class="primary" data-i18n="UI.SAVE">Save</button></div>
       </form>
     </dialog>
 
@@ -170,8 +164,8 @@
     </form></dialog>
 
     <dialog id="exception-dialog"><form id="exception-form">
-      <input id="exception-course-id" type="hidden" /><h2 data-i18n="UI.EXCEPTION">Class exception</h2>
-      <div class="form-grid"><label><span data-i18n="UI.WEEK">Week</span><input id="exception-week" type="number" min="1" required /></label><label><input id="exception-cancelled" type="checkbox" /><span data-i18n="UI.CANCEL_CLASS">Cancel this class</span></label><label><span data-i18n="UI.WEEKDAY">New weekday</span><select id="exception-weekday"></select></label><label><span data-i18n="UI.START_TIME">New start time</span><input id="exception-start" type="time" /></label><label><span data-i18n="UI.END_TIME">New end time</span><input id="exception-end" type="time" /></label><label><span data-i18n="UI.LOCATION">New location</span><input id="exception-location" /></label><label><span data-i18n="UI.TEACHER">New teacher</span><input id="exception-teacher" /></label></div>
+      <input id="exception-course-id" type="hidden" /><input id="exception-source-weekday" type="hidden" /><h2 data-i18n="UI.EXCEPTION">Class exception</h2>
+      <div class="form-grid"><label><span data-i18n="UI.WEEK">Week</span><input id="exception-week" type="number" min="1" required /></label><label><input id="exception-cancelled" type="checkbox" /><span data-i18n="UI.CANCEL_CLASS">Cancel this class</span></label><label class="check"><input id="exception-permanent" type="checkbox" /><span data-i18n="UI.PERMANENT_CHANGE">Apply to every week</span></label><label><span data-i18n="UI.WEEKDAY">New weekday</span><select id="exception-weekday"></select></label><label><span data-i18n="UI.START_TIME">New start time</span><input id="exception-start" type="time" /></label><label><span data-i18n="UI.END_TIME">New end time</span><input id="exception-end" type="time" /></label><label><span data-i18n="UI.LOCATION">New location</span><input id="exception-location" /></label><label><span data-i18n="UI.TEACHER">New teacher</span><input id="exception-teacher" /></label></div>
       <div class="actions"><button id="exception-reset" type="button" class="plain danger" data-i18n="UI.RESET_EXCEPTION">Use normal schedule</button><button id="exception-cancel" type="button" class="plain" data-i18n="UI.CANCEL">Cancel</button><button class="primary" data-i18n="UI.SAVE">Save</button></div>
     </form></dialog>
 
@@ -250,7 +244,7 @@
     <dialog id="export-copy-dialog"><form method="dialog"><h2 data-i18n="UI.EXPORT">Export</h2><p data-i18n="UI.EXPORT_FALLBACK">If the download did not start, copy the file contents below.</p><textarea id="export-copy-data" rows="12" readonly></textarea><div class="actions"><button id="export-copy-button" type="button" class="plain" data-i18n="UI.COPY_EXPORT">Copy contents</button><button class="plain" data-i18n="UI.CLOSE">Close</button></div></form></dialog>
 
     <script>
-      let state = { version: 3, semesterId: 'default', semester: { name: '', startDate: '', weeks: 18 }, courses: [], assignments: [], archivedAssignments: [], ignoredAssignments: [], ignoredAssignments: [], events: [], exceptions: [], semesters: {} };
+      let state = { version: 3, semesterId: 'default', semester: { name: '', startDate: '', weeks: 18 }, courses: [], assignments: [], archivedAssignments: [], ignoredAssignments: [], events: [], exceptions: [], semesters: {} };
       // Synced course tasks must live in a project, otherwise every one of them
       // lands in the Inbox, which is a real project, not a filter. The suffix
       // exists to make the name recognisable at a glance without looking like a
@@ -405,10 +399,19 @@
       function courseSessions(course, week) {
         if (!isActive(course, week)) return [];
         const exception = exceptionFor(course.id, week);
-        if (exception?.cancelled) return [];
+        if (exception?.cancelled && !exception.sourceWeekday) return [];
         const overrides = exception ? { startTime: exception.startTime || course.startTime, endTime: exception.endTime || course.endTime, location: exception.location || course.location, teacher: exception.teacher || course.teacher, exception: true } : null;
-        const days = exception ? [Number(exception.weekday) || courseWeekdays(course)[0]] : courseWeekdays(course);
-        return days.map((weekday) => ({ ...course, ...overrides, weekday, weekdays: [weekday] }));
+        const baseDays = courseWeekdays(course);
+        let days = baseDays;
+        if (exception?.sourceWeekday) {
+          days = baseDays.map((day) => Number(day) === Number(exception.sourceWeekday) ? (exception.cancelled ? null : Number(exception.weekday) || day) : day).filter(Boolean);
+        } else if (exception) {
+          days = [Number(exception.weekday) || baseDays[0]];
+        }
+        return days.map((weekday) => {
+          const changed = exception && (!exception.sourceWeekday || Number(weekday) === Number(exception.weekday));
+          return { ...course, ...(changed ? overrides : null), weekday, weekdays: [weekday] };
+        });
       }
       const courseNameKey = (course) => String(course.name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
       function resolvedCoursesForWeek(courses, week) {
@@ -756,7 +759,14 @@
         }))).join('');
       }
 
-      function openCourse(course) {
+      function setCourseReadOnly(readOnly) {
+        $('course-form').dataset.readonly = readOnly ? 'true' : 'false';
+        ($('course-form').querySelectorAll?.('input, select, textarea') || []).forEach((field) => { field.disabled = readOnly; });
+        $('course-save').hidden = readOnly;
+        $('course-edit').hidden = !readOnly;
+        $('course-reschedule').hidden = !readOnly;
+      }
+      function openCourse(course, readOnly = false, weekday = null) {
         $('course-id').value = course?.id || '';
         $('course-name').value = course?.name || '';
         $('teacher').value = course?.teacher || '';
@@ -775,6 +785,8 @@
         $('task-prefix').value = course?.taskPrefix || '[Course]';
         $('course-tags-row').hidden = !tags.length;
         $('course-tag-choices').innerHTML = tags.map((tag) => `<label class="plain"><input type="checkbox" data-course-tag="${esc(tag.id)}" ${course?.tagIds?.includes(tag.id) ? 'checked' : ''} />${esc(tag.title)}</label>`).join('');
+        setCourseReadOnly(readOnly);
+        $('course-dialog').dataset.weekday = weekday || '';
         $('course-dialog').showModal();
       }
 
@@ -1142,13 +1154,21 @@
       $('settings-project-suffix-reset').onclick = () => { $('settings-project-suffix').value = DEFAULT_PROJECT_SUFFIX; updateProjectPreview(); };
       $('display-mode').onchange = async () => { displayMode = $('display-mode').value; settings.displayMode = displayMode; await saveSettings(); await render(); };
       $('course-sort').onchange = async () => { settings.courseSort = $('course-sort').value === 'name' ? 'name' : 'time'; await saveSettings(); await renderCourses(); };
-      function openCourseById(courseId) {
+      function openCourseById(courseId, weekday = null) {
         const course = state.courses.find((entry) => entry.id === courseId);
-        if (course) openCourse(course);
+        if (course) openCourse(course, true, weekday);
       }
-      $('timetable').onclick = (event) => { const card = event.target.closest('[data-course-id]'); if (card) openCourseById(card.dataset.courseId); };
-      $('timetable').onkeydown = (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-course-id]')) { event.preventDefault(); openCourseById(event.target.dataset.courseId); } };
+      const cardWeekday = (card) => Number(String(card.dataset.courseKey || '').split('|')[1]) || null;
+      $('timetable').onclick = (event) => { const card = event.target.closest('[data-course-id]'); if (card) openCourseById(card.dataset.courseId, cardWeekday(card)); };
+      $('timetable').onkeydown = (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-course-id]')) { event.preventDefault(); openCourseById(event.target.dataset.courseId, cardWeekday(event.target)); } };
       $('course-cancel').onclick = () => $('course-dialog').close();
+      $('course-edit').onclick = () => setCourseReadOnly(false);
+      $('course-reschedule').onclick = () => {
+        const course = state.courses.find((entry) => entry.id === $('course-id').value);
+        const weekday = Number($('course-dialog').dataset.weekday) || null;
+        $('course-dialog').close();
+        if (course) openException(course, weekday);
+      };
       $('assignment-cancel').onclick = () => $('assignment-dialog').close();
       $('assignment-course').onchange = updateAssignmentClassOptions;
       $('assignment-class').onchange = () => {
@@ -1195,6 +1215,7 @@
       };
       $('course-form').onsubmit = async (event) => {
         event.preventDefault();
+        if ($('course-form').dataset.readonly === 'true') return;
         const old = state.courses.find((course) => course.id === $('course-id').value);
         const weekdays = selectedWeekdays('weekday');
         const course = {
@@ -1218,7 +1239,7 @@
         if (!button) {
           const card = event.target.closest('[data-course-group]');
           const group = card ? groupForKey(card.dataset.courseGroup) : null;
-          if (group) openCourse(group.representative);
+          if (group) openCourse(group.representative, true);
           return;
         }
         const group = button.dataset.group ? groupForKey(button.dataset.group) : null;
@@ -1353,13 +1374,39 @@ $('event-course').innerHTML = `<option value="">${localText('UI.NONE')}</option>
         const item = { id: old?.id || uid(), courseId: $('event-course').value || null, title: $('event-title').value.trim(), type: $('event-type').value, date: $('event-date').value, time: $('event-time').value || null, notes: $('event-notes').value.trim(), taskId: $('event-task-id').value.trim() || null };
         state.events = old ? state.events.map((entry) => entry.id === item.id ? item : entry) : [...state.events, item]; await save(); $('event-dialog').close(); await render();
       };
-      function openException(course) {
-        const current = exceptionFor(course.id, selectedWeek); $('exception-course-id').value = course.id; $('exception-week').value = current?.week || selectedWeek; $('exception-cancelled').checked = current?.cancelled || false; $('exception-weekday').innerHTML = $('weekday').innerHTML; $('exception-weekday').value = current?.weekday || courseWeekdays(course)[0]; $('exception-start').value = current?.startTime || course.startTime; $('exception-end').value = current?.endTime || course.endTime; $('exception-location').value = current?.location || course.location || ''; $('exception-teacher').value = current?.teacher || course.teacher || ''; $('exception-dialog').showModal();
+      function openException(course, weekday = null) {
+        const current = exceptionFor(course.id, selectedWeek);
+        const source = current ? current.sourceWeekday || '' : weekday || courseWeekdays(course)[0];
+        $('exception-course-id').value = course.id;
+        $('exception-source-weekday').value = source;
+        $('exception-permanent').checked = false;
+        $('exception-week').value = current?.week || selectedWeek; $('exception-cancelled').checked = current?.cancelled || false; $('exception-weekday').innerHTML = $('weekday').innerHTML; $('exception-weekday').value = current?.weekday || source || courseWeekdays(course)[0]; $('exception-start').value = current?.startTime || course.startTime; $('exception-end').value = current?.endTime || course.endTime; $('exception-location').value = current?.location || course.location || ''; $('exception-teacher').value = current?.teacher || course.teacher || ''; $('exception-dialog').showModal();
       }
       $('exception-cancel').onclick = () => $('exception-dialog').close();
       $('exception-reset').onclick = async () => { const courseId = $('exception-course-id').value, week = Number($('exception-week').value); state.exceptions = state.exceptions.filter((entry) => !(entry.courseId === courseId && Number(entry.week) === week)); await save(); $('exception-dialog').close(); await render(); };
       $('exception-form').onsubmit = async (event) => {
-        event.preventDefault(); const courseId = $('exception-course-id').value, week = Number($('exception-week').value); const item = { id: exceptionFor(courseId, week)?.id || uid(), courseId, week, cancelled: $('exception-cancelled').checked, weekday: Number($('exception-weekday').value), startTime: $('exception-start').value, endTime: $('exception-end').value, location: $('exception-location').value.trim(), teacher: $('exception-teacher').value.trim() };
+        event.preventDefault();
+        const courseId = $('exception-course-id').value, week = Number($('exception-week').value);
+        const course = state.courses.find((entry) => entry.id === courseId);
+        const cancelled = $('exception-cancelled').checked;
+        const weekday = Number($('exception-weekday').value) || courseWeekdays(course || {})[0];
+        const sourceWeekday = Number($('exception-source-weekday').value) || null;
+        const patch = { startTime: $('exception-start').value, endTime: $('exception-end').value, location: $('exception-location').value.trim(), teacher: $('exception-teacher').value.trim() };
+        if (course && $('exception-permanent').checked && !cancelled) {
+          const days = courseWeekdays(course);
+          if (days.length > 1 && sourceWeekday && weekday !== sourceWeekday) {
+            course.weekdays = days.filter((day) => day !== sourceWeekday);
+            course.weekday = course.weekdays[0];
+            state.courses.push({ ...course, id: uid(), taskId: null, weekday, weekdays: [weekday], ...patch });
+          } else {
+            Object.assign(course, patch, { weekday, weekdays: days.map((day) => day === sourceWeekday ? weekday : day) });
+            course.weekday = courseWeekdays(course)[0];
+          }
+          state.exceptions = state.exceptions.filter((entry) => !(entry.courseId === courseId && Number(entry.week) === week));
+          await save(); $('exception-dialog').close(); await render();
+          return;
+        }
+        const item = { id: exceptionFor(courseId, week)?.id || uid(), courseId, week, cancelled, sourceWeekday, weekday, ...patch };
         state.exceptions = state.exceptions.filter((entry) => !(entry.courseId === courseId && Number(entry.week) === week)); state.exceptions.push(item); await save(); $('exception-dialog').close(); await render();
       };
 

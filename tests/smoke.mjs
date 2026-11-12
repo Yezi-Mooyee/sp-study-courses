@@ -18,7 +18,7 @@ const weekdaySelectIds = new Set(['weekday', 'exception-weekday', 'import-edit-w
 const element = (id) => {
   if (!elements.has(id)) {
     const node = {
-      id, value: '', innerHTML: '', textContent: '', hidden: false,
+      id, value: '', innerHTML: '', textContent: '', hidden: false, dataset: {},
       style: { setProperty() {} }, classList: { toggle() {} },
       showModal() {}, close() {}, addEventListener() {},
     };
@@ -325,6 +325,22 @@ evaluate(`state.courses = [${multiCourse}]; state.exceptions = [{ id:'x', course
 assert.equal(evaluate('coursesForWeek(1).length'), 0);
 evaluate("state.exceptions = [{ id:'x', courseId:'multi', week:1, cancelled:false, weekday:5, startTime:'14:00', endTime:'15:00' }]");
 assert.deepEqual(Array.from(evaluate('coursesForWeek(1).map((course) => course.weekday)')), [5]);
+// A sourceWeekday exception is one-off: only Monday moves, Wednesday stays.
+evaluate("state.exceptions = [{ id:'x', courseId:'multi', week:1, cancelled:false, sourceWeekday:1, weekday:2, startTime:'14:00', endTime:'15:00' }]");
+assert.deepEqual(Array.from(evaluate('coursesForWeek(1).map((course) => course.weekday)')).sort(), [2, 3]);
+assert.equal(evaluate("coursesForWeek(1).find((course) => course.weekday === 3).startTime"), '08:00', 'the untouched day keeps its time');
+// Permanently moving one day splits the multi-day record and leaves the other day.
+evaluate("state.courses = [" + multiCourse + "]; state.exceptions = []; selectedWeek = 1");
+evaluate("openException(state.courses[0], 1)");
+element('exception-permanent').checked = true;
+element('exception-weekday').value = '5';
+element('exception-start').value = '14:00';
+element('exception-end').value = '15:00';
+await evaluate("$('exception-form').onsubmit({ preventDefault() {} })");
+assert.equal(evaluate('state.courses.length'), 2, 'a permanent single-day move splits the course');
+assert.deepEqual(Array.from(evaluate('state.courses[0].weekdays')), [3], 'the original record keeps the other day');
+assert.equal(evaluate('state.courses[1].weekday'), 5, 'the new record takes the new day');
+assert.equal(evaluate('state.courses[1].startTime'), '14:00', 'the new record takes the new time');
 evaluate('state.exceptions = []');
 // Different weekdays never conflict; a shared weekday still does.
 evaluate("state.courses = [{ id:'a', name:'A', weekday:1, weekdays:[1,3], startTime:'09:00', endTime:'10:00', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }, { id:'b', name:'B', weekday:2, weekdays:[2], startTime:'09:00', endTime:'10:00', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]");
@@ -351,6 +367,11 @@ evaluate('openCourse(null)');
 assert.deepEqual(Array.from(element('weekday').selectedOptions).map((option) => option.value), ['1']);
 evaluate('openCourse(state.courses[0])');
 assert.deepEqual(Array.from(element('weekday').selectedOptions).map((option) => option.value), ['1', '3']);
+evaluate('openCourse(state.courses[0], true)');
+assert.equal(element('course-save').hidden, true, 'a timetable card opens the course read-only');
+assert.equal(element('course-edit').hidden, false, 'the read-only view offers Edit');
+evaluate("$('course-edit').onclick()");
+assert.equal(element('course-save').hidden, false, 'Edit turns the same view back into the form');
 element('course-id').value = '';
 element('course-name').value = 'Saved multi';
 element('start-time').value = '08:00';
