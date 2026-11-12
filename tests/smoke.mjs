@@ -9,6 +9,7 @@ assert.ok(source, 'inline plugin script exists');
 assert.ok(!html.includes('id="mobile-more"'), 'the redundant mobile More menu is gone');
 assert.match(html, /class="nav-fab-space"/, 'the bottom nav reserves the host FAB gap');
 assert.match(html, /\.plain\.danger \{/, 'destructive plain buttons use the danger color');
+assert.match(html, /<label class="check"><input id="exception-cancelled"/, 'the cancel-class checkbox uses the inline check layout');
 assert.ok(!html.includes('assignmentTouchX'), 'the accidental swipe gesture is gone');
 
 const elements = new Map();

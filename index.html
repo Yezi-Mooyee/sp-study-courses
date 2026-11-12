@@ -165,7 +165,7 @@
 
     <dialog id="exception-dialog"><form id="exception-form">
       <input id="exception-course-id" type="hidden" /><input id="exception-source-weekday" type="hidden" /><h2 data-i18n="UI.EXCEPTION">Class exception</h2>
-      <div class="form-grid"><label><span data-i18n="UI.WEEK">Week</span><input id="exception-week" type="number" min="1" required /></label><label><input id="exception-cancelled" type="checkbox" /><span data-i18n="UI.CANCEL_CLASS">Cancel this class</span></label><label class="check"><input id="exception-permanent" type="checkbox" /><span data-i18n="UI.PERMANENT_CHANGE">Apply to every week</span></label><label><span data-i18n="UI.WEEKDAY">New weekday</span><select id="exception-weekday"></select></label><label><span data-i18n="UI.START_TIME">New start time</span><input id="exception-start" type="time" /></label><label><span data-i18n="UI.END_TIME">New end time</span><input id="exception-end" type="time" /></label><label><span data-i18n="UI.LOCATION">New location</span><input id="exception-location" /></label><label><span data-i18n="UI.TEACHER">New teacher</span><input id="exception-teacher" /></label></div>
+      <div class="form-grid"><label><span data-i18n="UI.WEEK">Week</span><input id="exception-week" type="number" min="1" required /></label><label class="check"><input id="exception-cancelled" type="checkbox" /><span data-i18n="UI.CANCEL_CLASS">Cancel this class</span></label><label class="check"><input id="exception-permanent" type="checkbox" /><span data-i18n="UI.PERMANENT_CHANGE">Apply to every week</span></label><label><span data-i18n="UI.WEEKDAY">New weekday</span><select id="exception-weekday"></select></label><label><span data-i18n="UI.START_TIME">New start time</span><input id="exception-start" type="time" /></label><label><span data-i18n="UI.END_TIME">New end time</span><input id="exception-end" type="time" /></label><label><span data-i18n="UI.LOCATION">New location</span><input id="exception-location" /></label><label><span data-i18n="UI.TEACHER">New teacher</span><input id="exception-teacher" /></label></div>
       <div class="actions"><button id="exception-reset" type="button" class="plain danger" data-i18n="UI.RESET_EXCEPTION">Use normal schedule</button><button id="exception-cancel" type="button" class="plain" data-i18n="UI.CANCEL">Cancel</button><button class="primary" data-i18n="UI.SAVE">Save</button></div>
     </form></dialog>
 
@@ -742,7 +742,7 @@
         const conflicts = conflictIds(state.courses, selectedWeek);
         const sharedStartTimes = [...new Set(weekCourses.filter((course) => weekdays.includes(Number(course.weekday))).map((course) => course.startTime))].sort();
         const timelineHours = sharedStartTimes.map((time) => `<span style="top:${Math.max(0, minutesOfDay(time) - 7 * 60)}px">${esc(time)}</span>`).join('');
-        $('timetable').className = `week-grid${sharedTimeLabels ? ' with-time-axis timeline-shared' : ' timeline-each'}`;
+        $('timetable').className = `week-grid${sharedTimeLabels ? ' with-time-axis timeline-shared' : ''}`;
         $('timetable').style.setProperty('--day-count', weekdays.length);
         let weekHtml = '';
         if (sharedTimeLabels) weekHtml = `<div class="timeline-axis"><div class="timeline-hours">${timelineHours}</div></div>`;
