@@ -95,7 +95,7 @@
         .assignment-row { flex-direction: column; align-items: stretch; } .assignment-actions { justify-content: flex-start; } .sync-panel { align-items: flex-start; }
         button, summary, input, select { min-height: 44px; } dialog { box-sizing: border-box; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; border: 0; } dialog form { min-height: calc(100dvh - 32px); align-content: start; }
         .preview-table, .preview-table tbody, .preview-table tr, .preview-table td { display: block; width: 100%; box-sizing: border-box; } .preview-table thead { display: none; } .preview-table tr { margin-bottom: 10px; padding: 10px; border: 1px solid var(--divider-color); border-radius: 8px; } .preview-table td { border: 0; padding: 3px 0; }
-        .bottom-nav { position: fixed; display: flex; align-items: stretch; justify-content: space-between; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--divider-color); padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); } .bottom-nav .nav-side { display: flex; flex: 1; gap: 2px; } .bottom-nav .nav-side.nav-right { justify-content: flex-end; } .bottom-nav button { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font-size: .8rem; padding: 0 4px; } .nav-fab-space { flex: 0 0 72px; }
+        .bottom-nav { position: fixed; display: flex; justify-content: space-between; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg); border-top: 1px solid var(--divider-color); padding: 4px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left); } .bottom-nav .nav-side { display: flex; flex: 1; gap: 2px; } .bottom-nav .nav-side.nav-right { justify-content: flex-end; } .bottom-nav button { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font-size: .8rem; padding: 0 4px; } .nav-fab-space { flex: 0 0 72px; }
       }
     </style>
   </head>
@@ -244,7 +244,7 @@
     <dialog id="export-copy-dialog"><form method="dialog"><h2 data-i18n="UI.EXPORT">Export</h2><p data-i18n="UI.EXPORT_FALLBACK">If the download did not start, copy the file contents below.</p><textarea id="export-copy-data" rows="12" readonly></textarea><div class="actions"><button id="export-copy-button" type="button" class="plain" data-i18n="UI.COPY_EXPORT">Copy contents</button><button class="plain" data-i18n="UI.CLOSE">Close</button></div></form></dialog>
 
     <script>
-      let state = { version: 3, semesterId: 'default', semester: { name: '', startDate: '', weeks: 18 }, courses: [], assignments: [], archivedAssignments: [], ignoredAssignments: [], events: [], exceptions: [], semesters: {} };
+      let state = { semesterId: 'default', semester: { name: '', startDate: '', weeks: 18 }, courses: [], assignments: [], archivedAssignments: [], ignoredAssignments: [], events: [], exceptions: [], semesters: {} };
       // Synced course tasks must live in a project, otherwise every one of them
       // lands in the Inbox, which is a real project, not a filter. The suffix
       // exists to make the name recognisable at a glance without looking like a
@@ -252,7 +252,7 @@
       const DEFAULT_PROJECT_NAME = '课程';
       const DEFAULT_ASSIGNMENT_PROJECT_NAME = '作业';
       const DEFAULT_PROJECT_SUFFIX = '[Course]';
-      let settings = { density: 'comfortable', language: 'auto', accent: 'theme', customColor: '#3b82f6', showWeekends: true, displayMode: 'timeline', timeLabels: 'shared', courseSort: 'time', projectName: DEFAULT_PROJECT_NAME, assignmentProjectName: DEFAULT_ASSIGNMENT_PROJECT_NAME, useProjectSuffix: true, projectSuffix: DEFAULT_PROJECT_SUFFIX, assignmentToday: true, autoSync: true, lastSyncAt: null, lastSyncKind: null };
+      let settings = { density: 'comfortable', accent: 'theme', customColor: '#3b82f6', showWeekends: true, displayMode: 'timeline', timeLabels: 'shared', courseSort: 'time', projectName: DEFAULT_PROJECT_NAME, assignmentProjectName: DEFAULT_ASSIGNMENT_PROJECT_NAME, useProjectSuffix: true, projectSuffix: DEFAULT_PROJECT_SUFFIX, assignmentToday: true, autoSync: true, lastSyncAt: null, lastSyncKind: null };
       let projects = [];
       let tags = [];
       let selectedWeek = 1;
@@ -347,7 +347,6 @@
         }
       }
       const save = () => {
-        state.version = 3;
         state.semesters[state.semesterId] = { semester: state.semester, courses: state.courses, assignments: state.assignments, archivedAssignments: state.archivedAssignments, ignoredAssignments: state.ignoredAssignments, events: state.events, exceptions: state.exceptions };
         return PluginAPI.persistDataSynced(JSON.stringify(state), 'courses');
       };
@@ -467,10 +466,7 @@
       }
       function migrateAssignmentLink(link) {
         const task = allSpTasks().find((item) => item.id === link.taskId);
-        if (task) {
-          if (task.isDone) link.completedAt = link.completedAt || task.doneOn || Date.now();
-          else link.completedAt = null;
-        }
+        if (task) link.completedAt = task.isDone ? link.completedAt || task.doneOn || Date.now() : null;
         if (link.title) return;
         if (!task) return;
         link.title = task.title;
@@ -486,12 +482,21 @@
       function uniqueAssignmentRows(rows) {
         const best = new Map();
         for (const row of rows) {
-          const key = `${[...(row.courseIds || [])].sort().join(',')}|${String(row.title || row.task?.title || '').replace(/^\[[^\]]+\]\s*/, '').trim().toLowerCase()}`;
+          const key = `${row.course?.name || row.courseIds?.join()}|${String(row.title || row.task?.title || '').replace(/^\[[^\]]+\]\s*/, '').trim().toLowerCase()}`;
           const current = best.get(key);
-          const rank = (entry) => entry.completedAt || Infinity;
-          if (!current || rank(row) < rank(current)) best.set(key, row);
+          if (!current || (row.completedAt || Infinity) < (current.completedAt || Infinity)) best.set(key, row);
         }
         return [...best.values()];
+      }
+      function collapseAssignmentRows(rows) {
+        const keep = new Set(rows.map((row) => row.taskId));
+        if (state.assignments.every((link) => keep.has(link.taskId))) return false;
+        state.assignments = state.assignments.filter((link) => {
+          if (keep.has(link.taskId)) return true;
+          if (!state.ignoredAssignments.includes(link.taskId)) state.ignoredAssignments.push(link.taskId);
+          return false;
+        });
+        return true;
       }
       function assignmentRows(links = state.assignments) {
         const grouped = new Map();
@@ -543,6 +548,7 @@
         await refreshTasks();
         if (recoverAssignmentLinks()) await save();
         const rows = uniqueAssignmentRows(assignmentRows());
+        if (collapseAssignmentRows(rows)) await save();
         const open = rows.filter((row) => !row.completedAt && !row.archivedInSp && !row.task?.isDone);
         const done = rows.filter((row) => row.completedAt || row.archivedInSp || row.task?.isDone);
         const archived = uniqueAssignmentRows(assignmentRows(state.archivedAssignments));
