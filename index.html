@@ -27,7 +27,6 @@
       .course-head { justify-content: flex-start; }
       .course-bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); gap: var(--s2); align-items: end; margin-top: var(--s); }
       .course-description { min-width: 0; overflow-wrap: anywhere; }
-      .course-description p { margin: var(--s) 0; }
       .course-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: var(--s); }
       .course-more { position: relative; }
       .course-more > summary { list-style: none; cursor: pointer; }
@@ -122,8 +121,8 @@
       </form></dialog>
       <nav class="view-tabs" data-i18n-aria-label="UI.WORKSPACE_VIEWS" aria-label="Workspace views"><button class="plain view-tab active" data-view="timetable" data-i18n="UI.VIEW_TIMETABLE">Timetable</button><button class="plain view-tab" data-view="assignments" data-i18n="UI.VIEW_ASSIGNMENTS">Assignments</button><button class="plain view-tab" data-view="courses" data-i18n="UI.COURSES">Courses</button></nav>
       <section id="view-timetable" class="view-panel">
-        <div class="week-nav"><button id="prev" class="plain" data-i18n="UI.PREVIOUS">Previous</button><strong id="week-label"></strong><span id="week-current" class="muted"></span><input id="week-jump" style="width:64px" type="number" min="1" step="1" data-i18n-aria-label="UI.WEEK" aria-label="Week" /><button id="next" class="plain" data-i18n="UI.NEXT">Next</button><select id="display-mode" class="display-toggle" data-i18n-aria-label="UI.DISPLAY_MODE" aria-label="Display mode"><option value="timeline" data-i18n="UI.TIMELINE">Timeline</option><option value="list" data-i18n="UI.LIST">Compact list</option></select></div>
-         <section class="panel status" aria-live="polite"><div id="current-status" class="status-main"></div><div id="next-status" class="muted"></div></section>
+        <div class="week-nav"><button id="prev" class="plain" data-i18n="UI.PREVIOUS">Previous</button><strong id="week-label"></strong><span id="week-current" class="muted"></span><input id="week-jump" type="number" min="1" step="1" data-i18n-aria-label="UI.WEEK" aria-label="Week" /><button id="next" class="plain" data-i18n="UI.NEXT">Next</button><select id="display-mode" data-i18n-aria-label="UI.DISPLAY_MODE" aria-label="Display mode"><option value="timeline" data-i18n="UI.TIMELINE">Timeline</option><option value="list" data-i18n="UI.LIST">Compact list</option></select></div>
+         <section class="panel" aria-live="polite"><div id="current-status"></div><div id="next-status" class="muted"></div></section>
          <section id="week-stats" class="stats" data-i18n-aria-label="UI.WEEK_STATS" aria-label="Week statistics"></section>
         <section id="timetable" class="week-grid"></section>
       </section>
@@ -391,25 +390,25 @@
         if (course.pattern === 'custom') return course.customWeeks.includes(week);
         return true;
       };
-      const exceptionFor = (courseId, week) => state.exceptions.find((item) => item.courseId === courseId && Number(item.week) === Number(week)) || null;
+      const exceptionsFor = (courseId, week) => state.exceptions.filter((item) => item.courseId === courseId && Number(item.week) === Number(week));
+      const exceptionFor = (courseId, week, sourceWeekday) => exceptionsFor(courseId, week).find((item) => Number(item.sourceWeekday || 0) === Number(sourceWeekday || 0)) || null;
+      const sameException = (entry, courseId, week, sourceWeekday) => entry.courseId === courseId && Number(entry.week) === Number(week) && Number(entry.sourceWeekday || 0) === Number(sourceWeekday || 0);
       // A course meets on every selected weekday at the same time. `weekday` keeps
       // the first selected day so older plugin builds read stored data as before.
       const courseWeekdays = (course) => (Array.isArray(course.weekdays) && course.weekdays.length ? course.weekdays : [course.weekday]).map(Number).filter((day) => day > 0);
       function courseSessions(course, week) {
         if (!isActive(course, week)) return [];
-        const exception = exceptionFor(course.id, week);
-        if (exception?.cancelled && !exception.sourceWeekday) return [];
-        const overrides = exception ? { startTime: exception.startTime || course.startTime, endTime: exception.endTime || course.endTime, location: exception.location || course.location, teacher: exception.teacher || course.teacher, exception: true } : null;
-        const baseDays = courseWeekdays(course);
-        let days = baseDays;
-        if (exception?.sourceWeekday) {
-          days = baseDays.map((day) => Number(day) === Number(exception.sourceWeekday) ? (exception.cancelled ? null : Number(exception.weekday) || day) : day).filter(Boolean);
-        } else if (exception) {
-          days = [Number(exception.weekday) || baseDays[0]];
-        }
-        return days.map((weekday) => {
-          const changed = exception && (!exception.sourceWeekday || Number(weekday) === Number(exception.weekday));
-          return { ...course, ...(changed ? overrides : null), weekday, weekdays: [weekday] };
+        const exceptions = exceptionsFor(course.id, week);
+        const legacy = exceptions.find((item) => !item.sourceWeekday);
+        if (legacy?.cancelled) return [];
+        const overrides = (item) => ({ startTime: item.startTime || course.startTime, endTime: item.endTime || course.endTime, location: item.location || course.location, teacher: item.teacher || course.teacher, exception: true });
+        const days = legacy ? [Number(legacy.weekday) || courseWeekdays(course)[0]] : courseWeekdays(course);
+        return days.flatMap((day) => {
+          const item = exceptions.find((entry) => Number(entry.sourceWeekday) === Number(day));
+          if (item?.cancelled) return [];
+          const weekday = item ? Number(item.weekday) || day : day;
+          const changed = item || legacy;
+          return [{ ...course, ...(changed ? overrides(changed) : null), weekday, weekdays: [weekday] }];
         });
       }
       const courseNameKey = (course) => String(course.name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -442,6 +441,8 @@
       }
       const tasksForCourse = (course) => spTasks.filter((task) => taskCourse(task)?.id === course.id);
       const openTasksForCourse = (course) => tasksForCourse(course).filter((task) => !task.isDone);
+      const isWontDo = (task) => !!task?.wontDoOn && task.wontDoOn === task.doneOn;
+      const isTaskDone = (task) => !!task?.isDone && !isWontDo(task);
       const allSpTasks = () => [...spTasks, ...spArchivedTasks];
       async function refreshTasks() {
         try { spTasks = typeof PluginAPI.getTasks === 'function' ? await PluginAPI.getTasks() : []; } catch (error) { console.error(error); }
@@ -455,7 +456,7 @@
         let changed = false;
         for (const task of allSpTasks()) {
           const match = String(task.notes || '').match(/Course IDs:\s*([^\n]+)/i);
-          if (!match || state.ignoredAssignments.includes(task.id) || state.assignments.some((link) => link.taskId === task.id)) continue;
+          if (!match || state.ignoredAssignments.includes(task.id) || state.archivedAssignments.some((link) => link.taskId === task.id) || state.assignments.some((link) => link.taskId === task.id)) continue;
           for (const courseId of match[1].split(',').map((value) => value.trim()).filter(Boolean)) {
             if (!state.courses.some((course) => course.id === courseId)) continue;
             state.assignments.push({ taskId: task.id, courseId });
@@ -466,7 +467,7 @@
       }
       function migrateAssignmentLink(link) {
         const task = allSpTasks().find((item) => item.id === link.taskId);
-        if (task) link.completedAt = task.isDone ? link.completedAt || task.doneOn || Date.now() : null;
+        if (task) link.completedAt = isTaskDone(task) ? link.completedAt || task.doneOn || Date.now() : null;
         if (link.title) return;
         if (!task) return;
         link.title = task.title;
@@ -517,7 +518,8 @@
           return {
             ...entry,
             task: live || archived || null,
-            completedAt: (live || archived)?.doneOn || entry.completedAt,
+            completedAt: isTaskDone(live || archived) ? (live || archived)?.doneOn || entry.completedAt : null,
+            wontDo: isWontDo(live || archived),
             archivedInSp: !live && !!archived,
             course: state.courses.find((course) => entry.courseIds.includes(course.id)) || null,
           };
@@ -530,7 +532,7 @@
         if (row.archivedInSp) badges.push(`<span class="badge">${esc(await tr('UI.ASSIGNMENT_ARCHIVED_IN_SP'))}</span>`);
         else if (!task) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_MISSING'))}</span>`);
         else if (overdue) badges.push(`<span class="badge warning">${esc(await tr('UI.ASSIGNMENT_OVERDUE'))}</span>`);
-        const metaText = [row.course?.name || '', assignmentDeadlineText(row) || await tr('UI.ASSIGNMENT_NO_DEADLINE'), row.completedAt ? `${await tr('UI.ASSIGNMENT_DONE')} ${new Date(row.completedAt).toLocaleString()}` : ''].filter(Boolean).map(esc).join(' · ');
+        const metaText = [row.course?.name || '', assignmentDeadlineText(row) || await tr('UI.ASSIGNMENT_NO_DEADLINE')].filter(Boolean).map(esc).join(' · ');
         const badgeHtml = badges.join(' ');
         const actions = archived
           ? `<button class="plain" type="button" data-assignment-action="restore" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.RESTORE'))}</button><button class="plain danger" type="button" data-assignment-action="remove-archived" data-task-id="${esc(row.taskId)}">${esc(await tr('UI.REMOVE_ARCHIVED'))}</button>`
@@ -549,8 +551,8 @@
         if (recoverAssignmentLinks()) await save();
         const rows = uniqueAssignmentRows(assignmentRows());
         if (collapseAssignmentRows(rows)) await save();
-        const open = rows.filter((row) => !row.completedAt && !row.archivedInSp && !row.task?.isDone);
-        const done = rows.filter((row) => row.completedAt || row.archivedInSp || row.task?.isDone);
+        const open = rows.filter((row) => !row.completedAt && (!row.task?.isDone || row.wontDo));
+        const done = rows.filter((row) => row.completedAt || (!row.wontDo && (row.archivedInSp || row.task?.isDone)));
         const archived = uniqueAssignmentRows(assignmentRows(state.archivedAssignments));
         const due = (row) => assignmentDeadline(row)?.getTime() ?? Infinity;
         const sortRows = (list) => list.sort((a, b) => due(a) - due(b) || String(a.title || a.task?.title || '').localeCompare(String(b.title || b.task?.title || '')));
@@ -586,7 +588,7 @@
         return task.deadlineWithTime ? new Date(task.deadlineWithTime).toLocaleString() : task.deadlineDay || '';
       }
       function assignmentOverdue(row) {
-        if (row?.completedAt || row?.task?.isDone) return false;
+        if (row?.wontDo || row?.completedAt || row?.task?.isDone) return false;
         const value = row?.deadline;
         if (value) return (value.endsWith('T00:00') ? value.slice(0, 10) < localDate(new Date()) : new Date(value).getTime() < Date.now());
         const task = row?.task;
@@ -717,7 +719,6 @@
           return { course, lane, lanes: Math.max(lanes.length, overlap) };
         });
       }
-      const weekDate = (week, weekday) => { const date = new Date(`${state.semester.startDate}T00:00:00`); date.setDate(date.getDate() + (week - 1) * 7 + weekday - 1); return date; };
       async function render() {
         document.querySelectorAll('.view-panel').forEach((panel) => { panel.hidden = panel.id !== `view-${activeView}`; });
         document.querySelectorAll('.view-tab').forEach((button) => button.classList.toggle('active', button.dataset.view === activeView));
@@ -752,10 +753,10 @@
         const nextCourseKey = highlight.nextKey;
         for (const day of weekdays) {
           const active = weekCourses.filter((course) => Number(course.weekday) === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
-          if (effectiveDisplayMode === 'list') { const currentCourseKey = isCurrentWeek ? highlight.currentKey : null; const today = isCurrentWeek && day === todayWeekday; weekHtml += `<div class="day${today ? ' today' : ''}"><h3>${esc(await tr(`DAY.${day}`))}${today ? ` · ${esc(await tr('UI.VIEW_TODAY'))}` : ''}</h3>${active.length ? active.map((course) => { const key = occurrenceKey(course); return `<div class="class-card${currentCourseKey === key ? ' current-course' : ''}${nextCourseKey === key ? ' next-course' : ''}${conflicts.has(course.id) ? ' danger' : ''}" data-course-id="${esc(course.id)}" data-course-key="${esc(key)}" role="button" tabindex="0" style="--course-color:${esc(course.color)}"><strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('') : ''}</div>`; }
+          if (effectiveDisplayMode === 'list') { const currentCourseKey = isCurrentWeek ? highlight.currentKey : null; const today = isCurrentWeek && day === todayWeekday; weekHtml += `<div class="day${today ? ' today' : ''}"><h3>${esc(await tr(`DAY.${day}`))}${today ? ` · ${esc(await tr('UI.VIEW_TODAY'))}` : ''}</h3>${active.length ? active.map((course) => { const key = occurrenceKey(course); return `<div class="class-card${currentCourseKey === key ? ' current-course' : ''}${nextCourseKey === key ? ' next-course' : ''}${conflicts.has(course.id) ? ' danger' : ''}" data-course-id="${esc(course.id)}" data-day="${esc(course.weekday)}" role="button" tabindex="0" style="--course-color:${esc(course.color)}"><strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('') : ''}</div>`; }
           else {
             const currentCourseKey = isCurrentWeek ? highlight.currentKey : null;
-            const cards = timelineLayout(active).map(({ course, lane, lanes }) => { const key = occurrenceKey(course); const top = Math.max(0, (minutesOfDay(course.startTime) - 7 * 60)); const height = Math.max(30, minutesOfDay(course.endTime) - minutesOfDay(course.startTime)); const label = settings.timeLabels === 'each' ? `<div class="timeline-time-label">${esc(course.startTime)}</div>` : ''; const width = 100 / lanes; return `<div class="class-card timeline-card${conflicts.has(course.id) ? ' danger' : ''}${currentCourseKey === key ? ' current-course' : ''}${nextCourseKey === key ? ' next-course' : ''}" data-course-id="${esc(course.id)}" data-course-key="${esc(key)}" role="button" tabindex="0" style="--course-color:${esc(course.color)};top:${top}px;height:${height}px;left:calc(${lane * width}% + 2px);right:auto;width:calc(${width}% - 4px)">${label}<strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('');
+            const cards = timelineLayout(active).map(({ course, lane, lanes }) => { const key = occurrenceKey(course); const top = Math.max(0, (minutesOfDay(course.startTime) - 7 * 60)); const height = Math.max(30, minutesOfDay(course.endTime) - minutesOfDay(course.startTime)); const label = settings.timeLabels === 'each' ? `<div class="timeline-time-label">${esc(course.startTime)}</div>` : ''; const width = 100 / lanes; return `<div class="class-card timeline-card${conflicts.has(course.id) ? ' danger' : ''}${currentCourseKey === key ? ' current-course' : ''}${nextCourseKey === key ? ' next-course' : ''}" data-course-id="${esc(course.id)}" data-day="${esc(course.weekday)}" role="button" tabindex="0" style="--course-color:${esc(course.color)};top:${top}px;height:${height}px;left:calc(${lane * width}% + 2px);right:auto;width:calc(${width}% - 4px)">${label}<strong>${esc(course.name)}</strong><div class="class-time">${esc(course.startTime)}–${esc(course.endTime)}</div><div class="muted">${esc(course.location)}</div></div>`; }).join('');
             const now = new Date(), nowMinutes = now.getHours() * 60 + now.getMinutes();
             const current = selectedWeek === semesterWeek(now) && day === (now.getDay() || 7) && nowMinutes >= 7 * 60 && nowMinutes <= 22 * 60 ? `<div class="current-time-line" style="top:${nowMinutes - 7 * 60}px"></div>` : '';
             weekHtml += `<div class="day"><h3>${esc(await tr(`DAY.${day}`))}</h3><div class="timeline"><div class="timeline-track">${current}${cards}</div></div></div>`;
@@ -958,7 +959,7 @@
       function taskLink(task) {
         const notes = String(task.notes || '');
         const courseId = notes.match(/Course ID:\s*([^\s,]+)/i)?.[1];
-        const date = notes.match(/Occurrence:\s*(\d{4}-\d{2}-\d{2})/i)?.[1];
+        const date = notes.match(/Occurrence:\s*(\d{4}-\d{2}-\d{2})/i)?.[1] || (task.dueWithTime ? localDate(new Date(task.dueWithTime)) : task.dueDay);
         return courseId && date ? `${courseId}|${date}` : null;
       }
       async function courseTaskIndex() {
@@ -1077,6 +1078,7 @@
       async function syncCourses(courses, now = new Date(), kind = 'manual') {
         if (!Array.isArray(courses) || !courses.length) return false;
         if (typeof PluginAPI.addTask !== 'function') { PluginAPI.showSnack?.({ msg: await tr('UI.SYNC_UNSUPPORTED'), type: 'ERROR' }); return false; }
+        if (kind !== 'auto') PluginAPI.showSnack?.({ msg: await tr('UI.SYNCING'), type: 'INFO' });
         // Clicking sync twice used to run two interleaved passes that both saw an
         // empty index and created a task each.
         if (isSyncingAll) return false;
@@ -1184,7 +1186,7 @@
         const course = state.courses.find((entry) => entry.id === courseId);
         if (course) openCourse(course, true, weekday);
       }
-      const cardWeekday = (card) => Number(String(card.dataset.courseKey || '').split('|')[1]) || null;
+      const cardWeekday = (card) => Number(card.dataset.day) || null;
       $('timetable').onclick = (event) => { const card = event.target.closest('[data-course-id]'); if (card) openCourseById(card.dataset.courseId, cardWeekday(card)); };
       $('timetable').onkeydown = (event) => { if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-course-id]')) { event.preventDefault(); openCourseById(event.target.dataset.courseId, cardWeekday(event.target)); } };
       $('course-cancel').onclick = () => $('course-dialog').close();
@@ -1324,7 +1326,10 @@
         const button = event.target.closest('[data-assignment-action]');
         if (!button) {
           if (event.target.closest('#assignment-archive-completed')) {
-            const doneIds = new Set(state.assignments.filter((link) => spTasks.find((task) => task.id === link.taskId)?.isDone).map((link) => link.taskId));
+            const doneIds = new Set(state.assignments.filter((link) => {
+              const task = allSpTasks().find((entry) => entry.id === link.taskId);
+              return task?.isDone && !isWontDo(task);
+            }).map((link) => link.taskId));
             const moved = state.assignments.filter((link) => doneIds.has(link.taskId));
             state.assignments = state.assignments.filter((link) => !doneIds.has(link.taskId));
             for (const link of moved) state.archivedAssignments.push(link);
@@ -1335,6 +1340,7 @@
           if (event.target.closest('#assignment-clear-archive')) {
             if (!confirm(await tr('UI.CLEAR_ARCHIVE_CONFIRM'))) return;
             if (!confirm(await tr('UI.CLEAR_ARCHIVE_CONFIRM_2'))) return;
+            state.archivedAssignments.forEach((link) => { if (!state.ignoredAssignments.includes(link.taskId)) state.ignoredAssignments.push(link.taskId); });
             state.archivedAssignments = [];
             await save(); await render();
             PluginAPI.showSnack?.({ msg: await tr('UI.ARCHIVE_CLEARED'), type: 'SUCCESS' });
@@ -1356,6 +1362,7 @@
         }
         if (button.dataset.assignmentAction === 'remove-archived') {
           if (!confirm(await tr('UI.REMOVE_ARCHIVED_CONFIRM'))) return;
+          if (!state.ignoredAssignments.includes(taskId)) state.ignoredAssignments.push(taskId);
           state.archivedAssignments = state.archivedAssignments.filter((item) => item.taskId !== taskId);
           await save(); await render();
         }
@@ -1401,15 +1408,15 @@ $('event-course').innerHTML = `<option value="">${localText('UI.NONE')}</option>
         state.events = old ? state.events.map((entry) => entry.id === item.id ? item : entry) : [...state.events, item]; await save(); $('event-dialog').close(); await render();
       };
       function openException(course, weekday = null) {
-        const current = exceptionFor(course.id, selectedWeek);
-        const source = current ? current.sourceWeekday || '' : weekday || courseWeekdays(course)[0];
+        const source = weekday || courseWeekdays(course)[0];
+        const current = exceptionFor(course.id, selectedWeek, source) || exceptionsFor(course.id, selectedWeek).find((item) => !item.sourceWeekday);
         $('exception-course-id').value = course.id;
-        $('exception-source-weekday').value = source;
+        $('exception-source-weekday').value = current?.sourceWeekday || source;
         $('exception-permanent').checked = false;
-        $('exception-week').value = current?.week || selectedWeek; $('exception-cancelled').checked = current?.cancelled || false; $('exception-weekday').innerHTML = $('weekday').innerHTML; $('exception-weekday').value = current?.weekday || source || courseWeekdays(course)[0]; $('exception-start').value = current?.startTime || course.startTime; $('exception-end').value = current?.endTime || course.endTime; $('exception-location').value = current?.location || course.location || ''; $('exception-teacher').value = current?.teacher || course.teacher || ''; $('exception-dialog').showModal();
+        $('exception-week').value = current?.week || selectedWeek; $('exception-cancelled').checked = current?.cancelled || false; $('exception-weekday').innerHTML = $('weekday').innerHTML; $('exception-weekday').value = current?.weekday || source; $('exception-start').value = current?.startTime || course.startTime; $('exception-end').value = current?.endTime || course.endTime; $('exception-location').value = current?.location || course.location || ''; $('exception-teacher').value = current?.teacher || course.teacher || ''; $('exception-dialog').showModal();
       }
       $('exception-cancel').onclick = () => $('exception-dialog').close();
-      $('exception-reset').onclick = async () => { const courseId = $('exception-course-id').value, week = Number($('exception-week').value); state.exceptions = state.exceptions.filter((entry) => !(entry.courseId === courseId && Number(entry.week) === week)); await save(); $('exception-dialog').close(); await render(); };
+      $('exception-reset').onclick = async () => { const courseId = $('exception-course-id').value, week = Number($('exception-week').value), sourceWeekday = Number($('exception-source-weekday').value) || null; state.exceptions = state.exceptions.filter((entry) => !sameException(entry, courseId, week, sourceWeekday)); await save(); $('exception-dialog').close(); await render(); };
       $('exception-form').onsubmit = async (event) => {
         event.preventDefault();
         const courseId = $('exception-course-id').value, week = Number($('exception-week').value);
@@ -1428,12 +1435,12 @@ $('event-course').innerHTML = `<option value="">${localText('UI.NONE')}</option>
             Object.assign(course, patch, { weekday, weekdays: days.map((day) => day === sourceWeekday ? weekday : day) });
             course.weekday = courseWeekdays(course)[0];
           }
-          state.exceptions = state.exceptions.filter((entry) => !(entry.courseId === courseId && Number(entry.week) === week));
+          state.exceptions = state.exceptions.filter((entry) => !sameException(entry, courseId, week, sourceWeekday));
           await save(); $('exception-dialog').close(); await render();
           return;
         }
-        const item = { id: exceptionFor(courseId, week)?.id || uid(), courseId, week, cancelled, sourceWeekday, weekday, ...patch };
-        state.exceptions = state.exceptions.filter((entry) => !(entry.courseId === courseId && Number(entry.week) === week)); state.exceptions.push(item); await save(); $('exception-dialog').close(); await render();
+        const item = { id: exceptionFor(courseId, week, sourceWeekday)?.id || uid(), courseId, week, cancelled, sourceWeekday, weekday, ...patch };
+        state.exceptions = state.exceptions.filter((entry) => !sameException(entry, courseId, week, sourceWeekday)); state.exceptions.push(item); await save(); $('exception-dialog').close(); await render();
       };
 
       const headerAliases = {

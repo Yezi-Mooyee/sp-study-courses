@@ -49,6 +49,7 @@ let addTaskCount = 0;
 let addedTask = null;
 let updatedTask = null;
 const updateCalls = [];
+const snacks = [];
 let hostDownload = null;
 let postedDownload = null;
 let darkTheme = false;
@@ -99,7 +100,7 @@ const context = {
       const text = key.split('.').reduce((value, part) => value?.[part], dict) ?? key;
       return String(text).replace(/\{\{(\w+)\}\}/g, (match, name) => name in params ? String(params[name]) : match);
     },
-    showSnack() {},
+    showSnack(cfg) { snacks.push(cfg); },
   },
 };
 runInNewContext(source, context, { filename: 'index.inline.js' });
@@ -553,5 +554,52 @@ assert.equal(duplicateRows.length, 1, 'duplicate SP tasks become one plugin assi
 assert.equal(duplicateRows[0].taskId, 'dup-1', 'the first completed task is the canonical task');
 assert.equal(duplicateRows[0].completedAt, Date.UTC(2026, 10, 1), 'the first completion time is kept');
 assert.equal((element('assignments-view').innerHTML.match(/class="assignment-row"/g) || []).length, 1, 'the duplicate row is not rendered twice');
+
+// A three-day course can cancel each day independently; opening the third day
+// must not inherit the first day's checked cancellation.
+evaluate("selectedWeek = 1; state.courses = [{ id:'math', name:'Math', weekday:1, weekdays:[1,2,4], startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]; state.exceptions = [{ courseId:'math', week:1, sourceWeekday:1, cancelled:true, weekday:1, startTime:'08:00', endTime:'09:40', location:'', teacher:'' }, { courseId:'math', week:1, sourceWeekday:2, cancelled:true, weekday:2, startTime:'08:00', endTime:'09:40', location:'', teacher:'' }];");
+assert.deepEqual(Array.from(evaluate('coursesForWeek(1).map((course) => course.weekday)')), [4], 'two cancelled days do not remove the third');
+evaluate("openException(state.courses[0], 4)");
+assert.equal(element('exception-cancelled').checked, false, 'the third day opens unchecked');
+element('exception-cancelled').checked = true;
+element('exception-source-weekday').value = '4';
+element('exception-week').value = '1';
+await evaluate("$('exception-form').onsubmit({ preventDefault() {} })");
+assert.equal(evaluate('coursesForWeek(1).length'), 0, 'all three days are cancelled independently');
+assert.equal(evaluate('state.exceptions.length'), 3, 'each day keeps its own exception');
+
+// Won't-do is done in SP but not completed for the plugin.
+mockTasks.length = 0;
+mockArchivedTasks.length = 0;
+context.wontTask = { id:'wont-task', title:'[Paper] Won\'t do', notes:'Course: Paper\nCourse IDs: hw', isDone:true, doneOn: Date.UTC(2026, 10, 2), wontDoOn: Date.UTC(2026, 10, 2) };
+mockTasks.push(context.wontTask);
+evaluate("state.courses = [{ id:'hw', name:'Paper', weekday:1, startTime:'08:00', endTime:'09:40', startWeek:1, endWeek:16, pattern:'every', customWeeks:[], color:'#3f51b5' }]; state.assignments = [{ taskId:'wont-task', courseId:'hw' }]; state.archivedAssignments = []; activeView = 'assignments';");
+await evaluate('renderAssignments()');
+const wontRow = evaluate("assignmentRows().find((row) => row.taskId === 'wont-task')");
+assert.equal(wontRow.wontDo, true, 'the row is recognized as won\'t do');
+assert.equal(wontRow.completedAt, null, 'won\'t do is not a completion');
+
+// Archiving a completed assignment must not be undone by recoverAssignmentLinks.
+mockTasks.length = 0;
+mockArchivedTasks.length = 0;
+context.archDone = { id:'arch-done', title:'[Paper] Archived done', notes:'Course: Paper\nCourse IDs: hw', isDone:true, doneOn: Date.UTC(2026, 10, 4) };
+mockArchivedTasks.push(context.archDone);
+evaluate("state.assignments = [{ taskId:'arch-done', courseId:'hw' }]; state.archivedAssignments = []; activeView = 'assignments';");
+await evaluate('renderAssignments()');
+context.archiveEvent = { target: { closest: (selector) => selector === '#assignment-archive-completed' ? {} : null } };
+await evaluate("$('assignments-view').onclick(archiveEvent)");
+assert.equal(evaluate('state.assignments.length'), 0, 'the completed link leaves the active list');
+assert.equal(evaluate('state.archivedAssignments.length'), 1, 'the completed link stays archived');
+
+// Old course tasks without an Occurrence marker are found by their due date.
+context.oldTask = { id:'old-task', notes:'Course ID: math', dueWithTime: new Date('2026-11-16T08:00:00').getTime() };
+assert.equal(evaluate('taskLink(oldTask)'), 'math|2026-11-16', 'the due date is used as a fallback identity');
+
+// A manual sync started while another pass is running reports progress.
+snacks.length = 0;
+evaluate('state.courses = [{ id:"math", name:"Math", weekday:1, weekdays:[1,2,4], startTime:"08:00", endTime:"09:40", startWeek:1, endWeek:16, pattern:"every", customWeeks:[], color:"#3f51b5" }]; isSyncingAll = true;');
+await evaluate("syncCourses(state.courses, new Date(), 'manual')");
+assert.ok(snacks.some((snack) => snack.msg === 'Syncing...'), 'a busy manual sync gives feedback');
+evaluate('isSyncingAll = false');
 
 console.log('parser, preview, conflicts, exceptions, ICS, synced persistence smoke passed');
